@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+<section class="accueil container">
+  <div class="accueil-titre">
+  <h1>Rencontre, discute et joue <span>anonymement</span></h1>
+  <p class="accueil-texte">Une nouvelle rencontre t’attend ! Parle de tout, rigole et lance un jeu quand tu veux.</p>
+  </div>
+
+  <div class="telephone" aria-hidden="true">
+    <div class="telephone-ecran">
+      <span class="telephone-camera"></span>
+      <div class="telephone-barre">
+        <span id="telHeure">12:00</span>
+        <span class="telephone-icones">
+          <svg viewBox="0 0 18 12"><path d="M1 8h3v4H1zM5.5 5.5h3V12h-3zM10 3h3v9h-3zM14.5 0h3v12h-3z"/></svg>
+          <svg viewBox="0 0 18 13"><path d="M9 13 6.4 10a3.7 3.7 0 0 1 5.2 0zM4.6 8a6.2 6.2 0 0 1 8.8 0l-1.2 1.4a4.5 4.5 0 0 0-6.4 0zM1.7 4.8a10.3 10.3 0 0 1 14.6 0l-1.3 1.5a8.5 8.5 0 0 0-12 0z"/></svg>
+          <svg viewBox="0 0 26 12"><rect x=".6" y=".6" width="21.8" height="10.8" rx="3" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="15" height="7.2" rx="1.5"/><path d="M24 4v4a2.2 2.2 0 0 0 0-4z"/></svg>
+        </span>
+      </div>
+      <img src="{% static 'img/logo.svg' %}?v=2" alt="">
+      <span class="telephone-bulle">Salut 👋</span>
+      <span class="telephone-bulle moi">Salut ! Ça va ?</span>
+      <span class="telephone-bulle">Oui et toi ? 😄</span>
+      <span class="telephone-bulle moi">Bien ! On joue ?</span>
+      <span class="telephone-bulle">Allez, un morpion 🔥</span>
+    </div>
+  </div>
+
+  <div class="accueil-bas">
+  <div class="accueil-choix">
+    <a href="{% url 'matching:chercher' %}" class="choix choix-principal">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 12h30a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H22L12 47v-9H8a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M50 26h6a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-2v8l-9-8H32a6 6 0 0 1-6-6v-1h14a10 10 0 0 0 10-10z" fill="currentColor" opacity=".55"/></svg>
+      <strong>Chercher un inconnu</strong>
+      <span>Sans compte, en un clic</span>
+    </a>
+    <a href="{% url 'games:liste' %}" class="choix">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="M18 16h28c9 0 14 8 16 20 1 8-2 13-7 13-6 0-8-9-14-9H23c-6 0-8 9-14 9-5 0-8-5-7-13 2-12 7-20 16-20zm-1 7v4h-4v5h4v4h5v-4h4v-5h-4v-4zm24 1a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm8 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor"/></svg>
+      <strong>Découvrir les jeux</strong>
+      <span>À deux ou tout seul</span>
+    </a>
+  </div>
+
+  {% if not est_premium %}
+  <p class="accueil-premium">⭐ <a class="jk-lien" href="{% url 'subscriptions:premium' %}">Jokkoo Premium</a> : tous les jeux, sans limite, pour {{ premium_prix }} FCFA / mois</p>
+  {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function heure() {
+  document.getElementById('telHeure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  setTimeout(heure, 5000);
+})();
+</script>
+{% endblock %}

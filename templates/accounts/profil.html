@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Mon espace{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="jk-panel">
+        <h2>{{ user.pseudonyme }}</h2>
+        <p class="text-muted mb-2">C’est ton pseudo anonyme. Les autres joueurs ne voient jamais ton email.</p>
+        <p>
+          {% if user.is_superuser %}
+            <span class="badge bg-secondary">Compte admin</span>
+          {% elif est_premium %}
+            <span class="badge badge-premium">Premium actif</span>
+            {% if abo %}<span class="text-muted ms-2">jusqu’au {{ abo.date_fin|date:"d/m/Y" }} ({{ abo.jours_restants }} j.)</span>{% endif %}
+          {% else %}
+            <span class="badge bg-secondary">Compte gratuit</span>
+          {% endif %}
+        </p>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          {% if user.is_superuser %}
+            <a href="{% url 'payments:tableau' %}" class="btn btn-jk btn-sm">Tableau de bord</a>
+          {% endif %}
+          <a href="{% url 'accounts:mot_de_passe' %}" class="btn btn-jk-ghost btn-sm">Mot de passe</a>
+          {% if not est_premium %}
+            <a href="{% url 'subscriptions:premium' %}" class="btn btn-jk btn-sm">Passer Premium</a>
+          {% endif %}
+          <a href="{% url 'accounts:deconnexion' %}" class="btn btn-jk-ghost btn-sm">Déconnexion</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="jk-panel">
+        <h3>Les jeux</h3>
+        <div class="mt-3">
+          {% for jeu in jeux %}
+            <a class="jk-game-chip" href="{% url 'games:liste' %}">{{ jeu.icone }} {{ jeu.nom }}{% if jeu.is_premium %} {% if user.is_superuser %}{% elif est_premium %}⭐{% else %}🔒{% endif %}{% endif %}</a>
+          {% endfor %}
+        </div>
+        {% if not est_premium %}
+          <p class="text-muted mt-3 mb-0">Avec Premium, tu lances tous les jeux sans limite.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

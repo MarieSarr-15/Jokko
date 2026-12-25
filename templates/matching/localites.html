@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Rencontres par localité{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h2>Trouver quelqu’un près de moi</h2>
+  <p class="sub">Choisis une localité du Sénégal, puis trouve un inconnu disponible ici.</p>
+  <div class="accordion region-accordion" id="accRegions">
+    {% for region in regions %}
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button"
+                data-bs-toggle="collapse" data-bs-target="#reg{{ region.id }}">
+          {{ region.nom }}
+        </button>
+      </h2>
+      <div id="reg{{ region.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#accRegions">
+        <div class="accordion-body">
+          {% for ville in region.villes.all %}
+            <h6 class="text-white mt-2 mb-2">{{ ville.nom }}</h6>
+            {% for loc in ville.localites.all %}
+              <a class="loc-btn" href="{% url 'matching:chercher_localite' loc.id %}">
+                {{ loc.nom }} — Trouver un inconnu
+              </a>
+            {% empty %}
+              <p class="text-muted small">Aucune commune.</p>
+            {% endfor %}
+          {% empty %}
+            <p class="text-muted">Aucune ville.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+      <p class="text-muted">Charge les données démo pour voir les localités.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

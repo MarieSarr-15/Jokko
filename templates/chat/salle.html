@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Discussion{% endblock %}
+{% block extra_css %}
+<style>
+  .jk-entete, .jk-footer { display: none !important; }
+  body { background: #000 !important; }
+  body::before, body::after { display: none !important; }
+  .jk-wrap { min-height: 100vh; background: #000; }
+  main { flex: 1; display: flex; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="chat-shell chat-light">
+  <div class="chat-main">
+    <div class="chat-header chat-contact">
+      <div class="d-flex align-items-center gap-2">
+        <div class="chat-avatar" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="8" r="4" fill="#fff"/>
+            <path d="M4 20c1.5-3.5 4.2-5 8-5s6.5 1.5 8 5" fill="#fff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="chat-name">Inconnu(e) <span>Anonyme</span></div>
+          <div class="chat-online">
+            <span class="chat-status-dot" id="statusDot"></span>
+            <span id="statusText">Connecté</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-jeux-mini" type="button" data-bs-toggle="collapse" data-bs-target="#jeuxBox" aria-expanded="false" aria-controls="jeuxBox"><span aria-hidden="true">🎮</span> Jeux</button>
+    </div>
+
+    <div class="chat-banner">Rencontre anonyme · Vous vous entendez ?</div>
+
+    <div class="collapse" id="jeuxBox">
+      <div class="p-3 jeux-strip">
+        {% for jeu in jeux %}
+          {% if jeu.is_premium and not est_premium %}
+          <a class="jk-game-chip premium" href="{% url 'subscriptions:premium' %}" target="_blank" rel="noopener" title="Réservé aux abonnés">{{ jeu.icone }} {{ jeu.nom }} 🔒</a>
+          {% else %}
+          <button class="jk-game-chip{% if jeu.is_premium %} premium{% endif %}" type="button" data-jeu="{{ jeu.id }}">{{ jeu.icone }} {{ jeu.nom }}{% if jeu.is_premium %} ⭐{% endif %}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="jeuPanel" class="jeu-panel d-none">
+      <div id="jeuZone"></div>
+      <button type="button" class="jeu-quitter d-none" id="jeuQuitter"></button>
+    </div>
+
+    <div class="chat-messages" id="messages">
+      {% for m in messages_list %}
+        {% if m.type == 'systeme' %}
+          <div class="bubble system">{{ m.contenu }}</div>
+        {% elif mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}
+          <div class="bubble me">{% if m.type == 'audio' %}<div data-audio="{{ m.id }}"></div>{% else %}{{ m.contenu }}{% endif %}</div>
+        {% else %}
+          <div class="bubble them">{% if m.type == 'audio' %}<div data-audio="{{ m.id }}"></div>{% else %}{{ m.contenu }}{% endif %}</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="typing-indicator" id="typing"></div>
+
+    <div class="audio-zone d-none" id="audioZone"></div>
+    <div class="chat-input">
+      <form method="post" action="{% url 'chat:suivant' discussion.id %}" id="formSuivant">
+        {% csrf_token %}
+        <button class="btn-suivant" type="submit" id="btnSuivant">▶ Suivant</button>
+      </form>
+      <form class="chat-compose" id="chatForm">
+        <input class="form-control" id="msgInput" placeholder="Écrivez un message" autocomplete="off" maxlength="2000">
+        <button class="btn-send btn-micro" type="button" id="btnMicro" aria-label="Enregistrer un message audio">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.9V21a1 1 0 1 0 2 0v-3.1A7 7 0 0 0 19 11z"/></svg>
+        </button>
+        <button class="btn-send" type="submit" aria-label="Envoyer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 21 3l-7.2 18-2.3-7.2L3 11.5z"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="jeuInviteModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="jeuInviteTitre">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content jk-modal">
+      <div class="modal-header">
+        <h5 class="modal-title" id="jeuInviteTitre">Invitation à un jeu</h5>
+              </div>
+      <div class="modal-body">
+        <p id="jeuInviteTexte" class="mb-0">Inconnu(e) te propose un jeu. Entre dans le jeu ?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-jk-ghost" id="jeuRefuser">Refuser</button>
+        <button type="button" class="btn btn-jk" id="jeuAccepter">Entrer dans le jeu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="departModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="departTitre">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content jk-modal">
+      <div class="modal-header">
+        <h5 class="modal-title" id="departTitre">Discussion terminée</h5>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">Inconnu(e) a quitté la discussion.</p>
+      </div>
+      <div class="modal-footer">
+        <a href="{% url 'home' %}" class="btn btn-jk-ghost">Accueil</a>
+        <button type="submit" form="formSuivant" class="btn btn-jk" id="departChercher">Chercher un autre inconnu</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  window.JOKKOO_CHAT = {
+    discussionId: {{ discussion.id }},
+    monUserId: {{ mon_user_id|default:'null' }},
+    monGuest: "{{ mon_guest }}",
+    csrf: "{{ csrf_token }}",
+  };
+</script>
+<script src="{% static 'js/jeux.js' %}?v=5"></script>
+<script src="{% static 'js/chat.js' %}?v=7"></script>
+{% endblock %}

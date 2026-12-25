@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Paiement Wave{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="jk-panel mx-auto text-center" style="max-width:520px;">
+    <h2>On attend Wave…</h2>
+    <p>Valide le paiement de <strong>{{ paiement.montant }} FCFA</strong> dans Wave. Ton Premium s’active tout seul juste après.</p>
+    {% if checkout_url %}
+      <a class="btn jk-wave w-100 mb-2" href="{{ checkout_url }}"><img src="{% static 'img/wave.png' %}" alt="" width="40" height="40"><span>Ouvrir Wave</span></a>
+    {% endif %}
+    <a class="btn btn-jk-ghost w-100" href="{% url 'payments:retour' paiement.reference %}">J’ai payé, vérifier</a>
+    <p class="small text-muted mt-3 mb-0">Référence : {{ paiement.reference }}</p>
+  </div>
+</div>
+{% if actualiser %}<script>setTimeout(function () { location.reload(); }, 6000);</script>{% endif %}
+{% endblock %}

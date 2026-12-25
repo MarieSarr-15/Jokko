@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Recherche…{% endblock %}
+{% block content %}
+<div class="jk-waiting container fade-up">
+  <div class="jk-spinner"></div>
+  <h2>{{ titre }}</h2>
+  {% if localite %}
+    <p class="text-muted">Localité : {{ localite.chemin_complet }}</p>
+  {% else %}
+    <p class="text-muted">On cherche quelqu’un de disponible…</p>
+  {% endif %}
+  <p class="text-muted" id="waitMsg">En attente…</p>
+  <form method="post" action="{% url 'matching:annuler' %}" class="mt-4">
+    {% csrf_token %}
+    <button class="btn btn-jk-outline" type="submit">Annuler</button>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function poll() {
+  fetch('{% url "matching:statut" %}')
+    .then(r => r.json())
+    .then(data => {
+      if (data.statut === 'matched' && data.discussion_id) {
+        window.location.href = '/chat/' + data.discussion_id + '/';
+        return;
+      }
+      if (data.statut === 'relancer') {
+        window.location.href = '{% url "matching:chercher" %}';
+        return;
+      }
+      document.getElementById('waitMsg').textContent = 'En attente… Toujours à la recherche.';
+      setTimeout(poll, 2000);
+    })
+    .catch(() => setTimeout(poll, 3000));
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ partie.jeu.nom }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="jk-panel jeu-solo" id="jeuZone"></div>
+  <form method="post" action="{% url 'games:commencer_solo' partie.jeu.slug %}" id="formRejouer"{% if not user.is_authenticated %} data-compte{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="niveau" value="{{ vue.etat.niveau|default:'facile' }}">
+  </form>
+  <p class="text-center mt-3"><a class="jk-lien" href="{% url 'games:liste' %}">← Tous les jeux</a></p>
+</div>
+{{ vue|json_script:"vuePartie" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/jeux.js' %}?v=5"></script>
+<script>
+(function () {
+  let suite = Promise.resolve();
+  const jeu = JokkooJeux.creer(document.getElementById('jeuZone'), {
+    // Les coups partent l'un après l'autre, aucun n'est perdu
+    envoyer: (coup) => { suite = suite.then(async () => {
+      try {
+        const r = await fetch("{% url 'games:coup_solo' partie.id %}", {
+          method: 'POST', body: JSON.stringify(coup),
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        });
+        if (r.ok) jeu.afficher(await r.json());
+      } catch { /* coupure réseau : le joueur peut recliquer */ }
+    }); },
+    actionsFin: () => '<button type="submit" form="formRejouer" class="btn btn-jk">Rejouer</button>',
+  });
+  jeu.afficher(JSON.parse(document.getElementById('vuePartie').textContent));
+})();
+</script>
+{% endblock %}

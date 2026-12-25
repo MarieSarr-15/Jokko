@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h2 class="mb-3">Tableau de bord</h2>
+  <div id="tableau">{% include 'payments/_tableau.html' %}</div>
+</div>
+<script>
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch('?partiel=1').then(function (r) { if (!r.ok || r.redirected) throw 0; return r.text(); })
+      .then(function (html) { document.getElementById('tableau').innerHTML = html; }).catch(function () {});
+  }, 10000);
+</script>
+{% endblock %}

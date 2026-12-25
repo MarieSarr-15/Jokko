@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <defs>
+    <linearGradient id="wg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7aa6ff"/>
+      <stop offset="100%" stop-color="#c9a0ff"/>
+    </linearGradient>
+  </defs>
+  <circle cx="138" cy="62" r="34" fill="#8eb4ff"/>
+  <circle cx="182" cy="62" r="34" fill="#c9a4ff"/>
+  <circle cx="138" cy="54" r="9" fill="#fff"/>
+  <ellipse cx="138" cy="74" rx="14" ry="10" fill="#fff"/>
+  <circle cx="182" cy="54" r="9" fill="#fff"/>
+  <ellipse cx="182" cy="74" rx="14" ry="10" fill="#fff"/>
+  <text x="160" y="150" text-anchor="middle" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="52" fill="url(#wg)">Jokkoo</text>
+  <path d="M70 168 Q160 182 250 168" fill="none" stroke="url(#wg)" stroke-width="7" stroke-linecap="round"/>
+</svg>

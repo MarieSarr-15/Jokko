@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 14 200 168" role="img" aria-label="Jokkoo">
+  <defs>
+    <linearGradient id="blueG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4DA3FF"/>
+      <stop offset="100%" stop-color="#2B7FFF"/>
+    </linearGradient>
+    <linearGradient id="purpleG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C44DFF"/>
+      <stop offset="100%" stop-color="#9B2DFF"/>
+    </linearGradient>
+    <linearGradient id="underG" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2B7FFF"/>
+      <stop offset="100%" stop-color="#C44DFF"/>
+    </linearGradient>
+  </defs>
+  <!-- Orbites -->
+  <ellipse cx="160" cy="72" rx="78" ry="52" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="1.5"/>
+  <ellipse cx="160" cy="72" rx="62" ry="40" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="1"/>
+  <!-- Bulle bleue -->
+  <circle cx="138" cy="70" r="36" fill="url(#blueG)"/>
+  <circle cx="138" cy="60" r="10" fill="#fff"/>
+  <ellipse cx="138" cy="82" rx="16" ry="11" fill="#fff"/>
+  <!-- Bulle violette -->
+  <circle cx="182" cy="70" r="36" fill="url(#purpleG)"/>
+  <circle cx="182" cy="60" r="10" fill="#fff"/>
+  <ellipse cx="182" cy="82" rx="16" ry="11" fill="#fff"/>
+  <!-- Sparkles -->
+  <path d="M160 28 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2 z" fill="#fff" opacity="0.9"/>
+  <path d="M148 34 l1.2 3.5 3.5 1.2 -3.5 1.2 -1.2 3.5 -1.2 -3.5 -3.5 -1.2 3.5 -1.2 z" fill="#fff" opacity="0.7"/>
+  <path d="M172 34 l1.2 3.5 3.5 1.2 -3.5 1.2 -1.2 3.5 -1.2 -3.5 -3.5 -1.2 3.5 -1.2 z" fill="#fff" opacity="0.7"/>
+  <!-- Mot Jokkoo -->
+  <text x="160" y="155" text-anchor="middle" font-family="Nunito, Segoe UI, sans-serif" font-weight="800" font-size="42" fill="#fff">Jokk<tspan fill="#fff">o</tspan>o</text>
+  <!-- Soulignement -->
+  <path d="M70 168 Q160 182 250 168" fill="none" stroke="url(#underG)" stroke-width="6" stroke-linecap="round"/>
+</svg>

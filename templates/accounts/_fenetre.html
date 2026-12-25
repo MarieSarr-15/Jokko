@@ -1,0 +1,31 @@
+<div class="modal" id="compteModal" tabindex="-1" aria-labelledby="compteTitre">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content jk-modal compte-choix">
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      <h2 id="compteTitre">Connecte-toi pour jouer</h2>
+      <p>Les autres joueurs ne voient jamais ton email. On te donne un <strong>pseudo anonyme</strong> pour jouer, par exemple <strong class="pseudo-exemple">X15</strong></p>
+      <div class="compte-onglets">
+        <button type="button" data-vers="inscription" aria-pressed="true">Je suis nouveau</button>
+        <button type="button" data-vers="connexion" aria-pressed="false">J’ai déjà un compte</button>
+      </div>
+      <form method="post" action="{% url 'accounts:inscription' %}" data-vue="inscription">
+        {% csrf_token %}
+        <label for="nouvelEmail">Email</label>
+        <input class="form-control" id="nouvelEmail" type="email" name="email" required autocomplete="email" placeholder="Ton email">
+        <label for="nouveauMdp">Choisis un mot de passe</label>
+        <input class="form-control" id="nouveauMdp" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum">
+        <p class="compte-erreur" role="alert"></p>
+        <button class="btn btn-jk" type="submit">Recevoir mon pseudo</button>
+      </form>
+      <form method="post" action="{% url 'accounts:connexion' %}" data-vue="connexion" hidden>
+        {% csrf_token %}
+        <label for="monEmail">Email</label>
+        <input class="form-control" id="monEmail" type="text" name="username" required autocomplete="username" placeholder="Ton email">
+        <label for="monMdp">Mot de passe</label>
+        <input class="form-control" id="monMdp" type="password" name="password" required autocomplete="current-password" placeholder="Mot de passe">
+        <p class="compte-erreur" role="alert"></p>
+        <button class="btn btn-jk" type="submit">Se connecter</button>
+      </form>
+    </div>
+  </div>
+</div>

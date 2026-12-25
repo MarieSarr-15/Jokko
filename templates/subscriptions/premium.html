@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Premium{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="jk-panel mx-auto fade-up" style="max-width:560px;">
+    <h2 class="text-center">Jokkoo Premium</h2>
+    <p class="text-center jk-price mb-1">{{ prix }} FCFA <small>/ mois</small></p>
+    <p class="text-center text-muted">Abonnement mensuel — {{ duree }} jours d’accès par paiement</p>
+    <ul class="jk-feature-list">
+      <li>Tous les jeux sans limite, seul ou à deux</li>
+      <li>Ton invité joue gratuitement</li>
+      <li>Sans Premium : 2 parties par jour dans chaque jeu</li>
+    </ul>
+    {% if user.is_authenticated %}
+      {% if est_premium %}
+        <div class="alert alert-success mt-3">Premium actif 🎉</div>
+        <a href="{% url 'games:liste' %}" class="btn btn-jk w-100">Voir tous les jeux</a>
+      {% elif manuel %}
+        {% include 'payments/_manuel.html' %}
+      {% elif paiement_ok %}
+        <form method="post" action="{% url 'payments:initier' %}" class="mt-4"
+              onsubmit="var b=this.querySelector('button');b.disabled=true;b.querySelector('span').textContent='Ouverture de Wave…'">
+          {% csrf_token %}
+          <label class="form-label" for="telephone">Ton numéro Wave</label>
+          <input class="form-control mb-3" id="telephone" name="telephone" type="tel" inputmode="tel"
+                 autocomplete="tel" placeholder="77 123 45 67" maxlength="20" required>
+          <button class="btn jk-wave w-100" type="submit"><img src="{% static 'img/wave.png' %}" alt="" width="40" height="40"><span>Payer {{ prix }} FCFA avec Wave</span></button>
+          <p class="small text-muted mt-2 mb-0">Les autres joueurs ne voient que ton pseudo. Ton numéro, ton email et ton pseudo sont envoyés à SasPay, qui gère le paiement.</p>
+        </form>
+      {% else %}
+        <div class="alert alert-warning mt-3 mb-0">Le paiement n’est pas encore disponible.</div>
+      {% endif %}
+    {% else %}
+      <p class="text-muted mt-3">Connecte-toi pour t’abonner ou retrouver ton Premium.</p>
+      <button type="button" class="btn btn-jk w-100" data-compte>Se connecter</button>
+    {% endif %}
+  </div>
+</div>
+<script>window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });</script>
+{% endblock %}

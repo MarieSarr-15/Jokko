@@ -1,0 +1,149 @@
+"""WebSocket consumers — chat et jeux synchronisés."""
+import json
+
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncWebsocketConsumer
+
+
+class ChatConsumer(AsyncWebsocketConsumer):
+    """Temps réel pour une discussion et ses jeux."""
+
+    async def connect(self):
+        self.discussion_id = self.scope['url_route']['kwargs']['discussion_id']
+        self.room_group = f'chat_{self.discussion_id}'
+        self.user = self.scope.get('user')
+        self.guest_id = (self.scope.get('session') or {}).get('guest_id', '')
+        self.accepte = await self.peut_rejoindre()
+        if not self.accepte:
+            await self.close()
+            return
+
+        await self.channel_layer.group_add(self.room_group, self.channel_name)
+        await self.accept()
+        await self.annoncer('online')
+        vue = await self.vue_ouverte()
+        if vue:
+            await self.envoyer('jeu', vue=vue)
+
+    async def disconnect(self, close_code):
+        if not getattr(self, 'accepte', False):
+            return
+        await self.channel_layer.group_discard(self.room_group, self.channel_name)
+        await self.annoncer('offline')
+
+    async def receive(self, text_data=None, bytes_data=None):
+        try:
+            data = json.loads(text_data or '{}')
+        except json.JSONDecodeError:
+            return
+        if not isinstance(data, dict):
+            return
+        action = data.get('action')
+
+        if action == 'message':
+            contenu = str(data.get('contenu') or '').strip()
+            if not contenu or len(contenu) > 2000:
+                return
+            msg = await self.creer_message(contenu)
+            if msg:
+                await self.channel_layer.group_send(
+                    self.room_group, {'type': 'chat_message', 'message': msg})
+        elif action == 'typing':
+            await self.channel_layer.group_send(
+                self.room_group, {'type': 'typing_event', **self.identite()})
+        elif action in ('invite_jeu', 'repondre_jeu', 'coup', 'quitter_jeu'):
+            partie_id, refus = await self.action_jeu(action, data)
+            if refus:
+                await self.envoyer('jeu_refus', **refus)
+            elif partie_id:
+                await self.channel_layer.group_send(
+                    self.room_group, {'type': 'jeu_event', 'partie_id': partie_id})
+
+    # --- Envois ---
+
+    def identite(self):
+        connecte = self.user and self.user.is_authenticated
+        return {'guest_id': self.guest_id, 'user_id': self.user.id if connecte else None}
+
+    async def annoncer(self, event):
+        await self.channel_layer.group_send(
+            self.room_group, {'type': 'presence_event', 'event': event, **self.identite()})
+
+    async def envoyer(self, genre, **donnees):
+        await self.send(text_data=json.dumps({**donnees, 'type': genre}))
+
+    async def chat_message(self, event):
+        await self.envoyer('message', **event['message'])
+
+    async def presence_event(self, event):
+        await self.envoyer('presence', **{k: v for k, v in event.items() if k != 'type'})
+
+    async def typing_event(self, event):
+        await self.envoyer('typing', **{k: v for k, v in event.items() if k != 'type'})
+
+    async def system_event(self, event):
+        await self.envoyer('systeme', event=event['event'])
+
+    async def jeu_event(self, event):
+        # Chaque joueur calcule sa propre vue : les réponses de l'autre restent cachées
+        vue = await self.vue_partie(event['partie_id'])
+        if vue:
+            await self.envoyer('jeu', vue=vue)
+
+    # --- Base de données ---
+
+    @database_sync_to_async
+    def peut_rejoindre(self):
+        from .models import Discussion
+        d = Discussion.objects.filter(pk=self.discussion_id, statut='active').first()
+        return bool(d and d.est_participant(user=self.user, guest_id=self.guest_id))
+
+    @database_sync_to_async
+    def creer_message(self, contenu):
+        from .models import Discussion, Message
+        from .services import message_json
+        # Plus aucun message une fois la discussion quittée
+        if not Discussion.objects.filter(pk=self.discussion_id, statut='active').exists():
+            return None
+        user = self.user if self.user and self.user.is_authenticated else None
+        return message_json(Message.objects.create(
+            discussion_id=self.discussion_id, auteur_user=user,
+            auteur_guest='' if user else self.guest_id, contenu=contenu, type='texte'))
+
+    @database_sync_to_async
+    def action_jeu(self, action, data):
+        """Retourne (identifiant de la partie modifiée, refus éventuel)."""
+        from games import services
+
+        from .models import Discussion
+        discussion = Discussion.objects.get(pk=self.discussion_id)
+        qui = (discussion, self.user, self.guest_id)
+        try:
+            if action == 'invite_jeu':
+                partie = services.lancer(*qui, data.get('jeu_id'))
+            elif action == 'repondre_jeu':
+                partie = services.repondre(*qui, data.get('partie_id'), data.get('accepter') is True)
+            elif action == 'coup':
+                partie = services.jouer(*qui, data.get('partie_id'), data.get('coup'))
+            else:
+                partie = services.quitter(*qui, data.get('partie_id'))
+        except services.JeuRefuse as refus:
+            return None, {
+                'message': refus.message, 'premium': refus.premium, 'connexion': refus.connexion}
+        return (partie.pk if partie else None), None
+
+    @database_sync_to_async
+    def vue_partie(self, partie_id):
+        from games.models import Partie
+        from games.services import vue_partie
+        partie = (Partie.objects.select_related('jeu', 'discussion', 'lanceur_user')
+                  .filter(pk=partie_id).first())
+        return vue_partie(partie, self.user, self.guest_id) if partie else None
+
+    @database_sync_to_async
+    def vue_ouverte(self):
+        from games.services import partie_ouverte, vue_partie
+
+        from .models import Discussion
+        partie = partie_ouverte(Discussion.objects.get(pk=self.discussion_id))
+        return vue_partie(partie, self.user, self.guest_id) if partie else None
