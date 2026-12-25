@@ -2,15 +2,30 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# En ligne, les données sont sur un disque à part, gardé à chaque mise à jour
+DATA_DIR = Path(os.getenv('DATA_DIR') or BASE_DIR)
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-jokkoo-dev-change-me-in-prod')
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('1', 'true', 'yes')
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+# Render définit RENDER : jamais de mode développement en ligne par oubli
+DEBUG = os.getenv('DEBUG', 'False' if os.getenv('RENDER') else 'True').lower() in ('1', 'true', 'yes')
+SECRET_KEY = os.getenv('SECRET_KEY') or ('django-insecure-jokkoo-dev-change-me-in-prod' if DEBUG else '')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY est obligatoire en ligne.')
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+if os.getenv('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
+if not DEBUG:
+    # L'hébergeur reçoit le https et transmet en http avec cet en-tête
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS]
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
 
 INSTALLED_APPS = [
     'daphne',
@@ -41,6 +56,14 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middleware.GuestSessionMiddleware',
 ]
+
+if not DEBUG:
+    # Sert les images, styles et scripts en ligne
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
 
 ROOT_URLCONF = 'jokkoo_project.urls'
 
@@ -86,7 +109,7 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            'NAME': DATA_DIR / 'db.sqlite3',
             # WAL : on peut lire pendant qu'une autre personne écrit
             'OPTIONS': {
                 'timeout': 20,
@@ -115,8 +138,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
-AUDIO_ROOT = BASE_DIR / 'audio_prive'  # jamais servi directement
+MEDIA_ROOT = DATA_DIR / 'media'
+AUDIO_ROOT = DATA_DIR / 'audio_prive'  # jamais servi directement
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

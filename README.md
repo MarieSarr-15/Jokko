@@ -50,3 +50,10 @@ Dans `.env` (puis relancer le serveur) :
 - `SASPAY_WEBHOOK_SECRET` : secret du webhook, événement `transaction.success`, adresse `https://TON-SITE/paiements/webhook/saspay/`
 
 Sans clé, le paiement est fermé. Une clé `sk_test_` est refusée quand `DEBUG=False`.
+
+## Mise en ligne (Render)
+
+Render > New > Blueprint > ce dépôt : `render.yaml` prépare tout. Render demande `ADMIN_EMAIL` et `ADMIN_MOT_DE_PASSE`
+(compte admin, créé au premier démarrage). Les données sont sur le disque `/var/data`.
+Un seul serveur à la fois : les discussions en direct passent par sa mémoire.
+Avec un nom de domaine : `ALLOWED_HOSTS=jokkoo.com,www.jokkoo.com`.

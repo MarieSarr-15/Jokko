@@ -1,0 +1,28 @@
+# Mise en ligne sur Render : New > Blueprint, puis choisir ce dépôt
+services:
+  - type: web
+    name: jokkoo
+    runtime: python
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: bash demarrer.sh
+    # Garde les comptes, les paiements et les messages audio
+    disk:
+      name: donnees
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.11
+      - key: DEBUG
+        value: "False"
+      - key: DATA_DIR
+        value: /var/data
+      - key: SECRET_KEY
+        generateValue: true
+      # Demandés par Render au moment de la création, jamais écrits ici
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_MOT_DE_PASSE
+        sync: false
