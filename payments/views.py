@@ -104,7 +104,10 @@ def _reserve_admin(request):
 def tableau(request):
     _reserve_admin(request)
     page = 'payments/_tableau.html' if 'partiel' in request.GET else 'payments/tableau.html'
-    return render(request, page, manuel.tableau())
+    vue = request.GET.get('vue')
+    if vue not in ('abonnes', 'paiements', 'membres'):
+        vue = 'valider'
+    return render(request, page, {**manuel.tableau(), 'vue': vue})
 
 
 @login_required

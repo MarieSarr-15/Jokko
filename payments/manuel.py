@@ -1,7 +1,7 @@
 """Paiement par le lien Wave Business : la personne qui gère Jokkoo valide à la main."""
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.utils import timezone
 
 from accounts.models import Utilisateur
@@ -30,13 +30,16 @@ def tableau():
         metadata__mode__in=('manuel', 'live'), statut='confirme', confirme_le__gte=debut_mois,
         utilisateur__is_superuser=False,
     ).aggregate(total=Sum('montant'))['total'] or 0
+    membres = Utilisateur.objects.filter(is_guest=False, is_active=True, is_superuser=False)
     return {
         'attente': attente,
         'abonnes': abonnes[:200],
         'nb_abonnes': abonnes.values('utilisateur').distinct().count(),
         'recu': recu,
-        'membres': Utilisateur.objects.filter(
-            is_guest=False, is_active=True, is_superuser=False).count(),
+        'membres': membres.count(),
+        'liste_membres': membres.annotate(premium=Exists(
+            Abonnement.objects.filter(utilisateur=OuterRef('pk'), est_actif=True, date_fin__gte=timezone.now()),
+        )).order_by('-date_inscription')[:300],
         'derniers': demandes().filter(
             statut__in=('confirme', 'echoue')).select_related('utilisateur').order_by('-cree_le')[:20],
     }

@@ -42,11 +42,16 @@
     </a>
   </div>
 
-  {% if not est_premium %}
-  <p class="accueil-premium">⭐ <a class="jk-lien" href="{% url 'subscriptions:premium' %}">Jokkoo Premium</a> : tous les jeux, sans limite, pour {{ premium_prix }} FCFA / mois</p>
-  {% endif %}
   </div>
 </section>
+{% if not est_premium %}
+<section class="container accueil-premium">
+  <div class="jk-panel mx-auto">
+    {% include 'subscriptions/_offre.html' %}
+    <a href="{% url 'subscriptions:premium' %}" class="btn btn-jk w-100 mt-4">Passer Premium</a>
+  </div>
+</section>
+{% endif %}
 {% endblock %}
 {% block extra_js %}
 <script>

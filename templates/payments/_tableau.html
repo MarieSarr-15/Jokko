@@ -1,10 +1,33 @@
-<div class="jk-stats">
-  <div class="jk-panel"><span>🔔 À valider</span><strong>{{ attente|length }}</strong></div>
-  <div class="jk-panel"><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></div>
-  <div class="jk-panel"><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></div>
-  <div class="jk-panel"><span>👥 Membres</span><strong>{{ membres }}</strong></div>
-</div>
+<nav class="jk-stats" aria-label="Tableau de bord">
+  <a class="jk-panel{% if vue == 'valider' %} actif{% endif %}" href="?vue=valider"{% if vue == 'valider' %} aria-current="page"{% endif %}><span>🔔 À valider</span><strong>{{ attente|length }}</strong></a>
+  <a class="jk-panel{% if vue == 'abonnes' %} actif{% endif %}" href="?vue=abonnes"{% if vue == 'abonnes' %} aria-current="page"{% endif %}><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></a>
+  <a class="jk-panel{% if vue == 'paiements' %} actif{% endif %}" href="?vue=paiements"{% if vue == 'paiements' %} aria-current="page"{% endif %}><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></a>
+  <a class="jk-panel{% if vue == 'membres' %} actif{% endif %}" href="?vue=membres"{% if vue == 'membres' %} aria-current="page"{% endif %}><span>👥 Membres</span><strong>{{ membres }}</strong></a>
+</nav>
 
+{% if vue == 'abonnes' %}
+<h3 class="mt-4">Abonnés Premium</h3>
+<div class="jk-panel">
+{% for a in abonnes %}
+        <div class="jk-ligne"><strong>{{ a.utilisateur.pseudonyme }}</strong><span>jusqu’au {{ a.date_fin|date:"d/m/Y" }}</span></div>
+      {% empty %}<span class="text-muted">Aucun abonné.</span>{% endfor %}
+</div>
+{% elif vue == 'paiements' %}
+<h3 class="mt-4">Derniers paiements</h3>
+<div class="jk-panel">
+{% for p in derniers %}
+        <div class="jk-ligne"><div><strong>{{ p.utilisateur.pseudonyme }}</strong> <span class="text-muted">{{ p.metadata.telephone }}</span><br><small class="text-muted">{{ p.cree_le|date:"d/m/Y à H:i" }}</small></div>
+        <div class="text-end">{{ p.montant }} FCFA<br><small>{% if p.statut == 'confirme' %}✅ accepté{% else %}❌ refusé{% endif %}</small></div></div>
+      {% empty %}<span class="text-muted">Aucun paiement.</span>{% endfor %}
+</div>
+{% elif vue == 'membres' %}
+<h3 class="mt-4">Membres</h3>
+<div class="jk-panel">
+      {% for m in liste_membres %}
+        <div class="jk-ligne"><strong>{{ m.pseudonyme }}{% if m.premium %} ⭐{% endif %}</strong><span>inscrit le {{ m.date_inscription|date:"d/m/Y" }}</span></div>
+      {% empty %}<span class="text-muted">Aucun membre.</span>{% endfor %}
+</div>
+{% else %}
 <h3 class="mt-4">À valider</h3>
 <p class="text-muted">Regarde d’abord dans Wave que l’argent est arrivé. Ensuite, accepte.</p>
 {% for p in attente %}
@@ -26,23 +49,4 @@
 {% empty %}
   <div class="jk-panel text-center">Rien à valider pour le moment 👍</div>
 {% endfor %}
-
-<div class="row g-4 mt-1">
-  <div class="col-lg-6">
-    <h3>Derniers paiements</h3>
-    <div class="jk-panel">
-      {% for p in derniers %}
-        <div class="jk-ligne"><div><strong>{{ p.utilisateur.pseudonyme }}</strong> <span class="text-muted">{{ p.metadata.telephone }}</span><br><small class="text-muted">{{ p.cree_le|date:"d/m/Y à H:i" }}</small></div>
-        <div class="text-end">{{ p.montant }} FCFA<br><small>{% if p.statut == 'confirme' %}✅ accepté{% else %}❌ refusé{% endif %}</small></div></div>
-      {% empty %}<span class="text-muted">Aucun paiement.</span>{% endfor %}
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <h3>Abonnés Premium</h3>
-    <div class="jk-panel">
-      {% for a in abonnes %}
-        <div class="jk-ligne"><strong>{{ a.utilisateur.pseudonyme }}</strong><span>jusqu’au {{ a.date_fin|date:"d/m/Y" }}</span></div>
-      {% empty %}<span class="text-muted">Aucun abonné.</span>{% endfor %}
-    </div>
-  </div>
-</div>
+{% endif %}

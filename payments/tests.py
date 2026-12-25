@@ -270,6 +270,21 @@ class PaiementManuelTests(TestCase):
         self.assertEqual(envoi('771234567'), 204)
         self.assertEqual(Paiement.objects.count(), 1)
 
+    def test_cases_du_tableau(self):
+        self.declarer()
+        self.client.force_login(self.chef)
+        url = '/paiements/tableau-de-bord/?vue='
+        self.assertContains(self.client.get(url + 'membres'), 'inscrit le')
+        self.assertContains(self.client.get(url + 'abonnes'), 'Aucun abonné')
+        self.assertContains(self.client.get(url + 'nimporte'), '+221771234567')
+        self.decider('accepter')
+        self.assertContains(self.client.get(url + 'membres'), 'X15 ⭐')
+        self.assertNotContains(self.client.get(url + 'membres'), 'a@example.com')
+        for vue in ('abonnes', 'paiements'):
+            r = self.client.get(f'{url}{vue}&partiel=1')
+            self.assertContains(r, 'X15')
+            self.assertNotContains(r, '<html')
+
     def test_admin_sans_abonnement(self):
         self.client.force_login(self.chef)
         Abonnement.objects.create(utilisateur=self.chef, date_debut=timezone.now(),

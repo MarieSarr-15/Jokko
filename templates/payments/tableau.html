@@ -6,10 +6,19 @@
   <div id="tableau">{% include 'payments/_tableau.html' %}</div>
 </div>
 <script>
+  var dernier = '';
   setInterval(function () {
     if (document.hidden) return;
-    fetch('?partiel=1').then(function (r) { if (!r.ok || r.redirected) throw 0; return r.text(); })
-      .then(function (html) { document.getElementById('tableau').innerHTML = html; }).catch(function () {});
+    var adresse = new URL(location.href);
+    adresse.searchParams.set('partiel', '1');
+    fetch(adresse).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.text(); })
+      .then(function (html) {
+        // On ne touche à la page que s'il y a du nouveau, pour ne pas gêner un clic
+        var contenu = html.replace(/name="csrfmiddlewaretoken" value="[^"]*"/g, '');
+        if (contenu === dernier) return;
+        dernier = contenu;
+        document.getElementById('tableau').innerHTML = html;
+      }).catch(function () {});
   }, 10000);
 </script>
 {% endblock %}
