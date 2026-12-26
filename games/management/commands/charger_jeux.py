@@ -14,10 +14,10 @@ class Command(BaseCommand):
         # Les jeux de l'ancienne version (sans moteur) sont masqués, pas supprimés
         Jeu.objects.filter(moteur='').update(est_actif=False)
         contenu = questions()
-        for ordre, (slug, nom, icone, moteur, mode, premium, limite, desc) in enumerate(JEUX):
+        for ordre, (slug, nom, icone, moteur, mode, premium, desc) in enumerate(JEUX):
             jeu, _ = Jeu.objects.get_or_create(slug=slug, defaults={
                 'nom': nom, 'icone': icone, 'moteur': moteur, 'mode': mode,
-                'is_premium': premium, 'limite_jour': limite, 'description': desc, 'ordre': ordre,
+                'is_premium': premium, 'description': desc, 'ordre': ordre,
             })
             connues = set(jeu.questions.values_list('cle', flat=True))
             nouvelles = [

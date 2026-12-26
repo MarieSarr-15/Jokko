@@ -2,7 +2,7 @@ import json
 from io import StringIO
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -276,26 +276,71 @@ class PartiesTests(TestCase):
         self.assertIsNone(services.repondre(self.d, self.membre, '', p.id, True))
         p = services.repondre(self.d, self.abonne, '', p.id, True)
         self.assertEqual(p.statut, 'en_cours')
-        self.assertTrue(services.vue_partie(p, self.membre, '')['promo'])
-        self.assertFalse(services.vue_partie(p, self.abonne, '')['promo'])
+        self.assertIsNone(services.vue_partie(p, self.abonne, '')['restantes'])
         self.assertIsNone(services.vue_partie(p, None, 'intrus'))
         self.assertIsNone(services.jouer(self.d, None, 'intrus', p.id, {'type': 'passer'}))
 
-    def test_deux_parties_par_jour_dans_tous_les_jeux(self):
-        jeux = Jeu.objects.filter(est_actif=True)
-        self.assertEqual({(x.is_premium, x.limite_jour) for x in jeux}, {(False, 2)})
-        for jeu in jeux.filter(mode='duo'):
-            services.lancer(self.d, self.membre, '', jeu.id)  # jamais acceptée : ne compte pas
-            for lanceur, invite, parties in ((self.membre, self.abonne, 2), (self.abonne, self.membre, 3)):
-                for _ in range(parties):
-                    p = services.lancer(self.d, lanceur, '', jeu.id)
-                    services.repondre(self.d, invite, '', p.id, True)
-                    services.quitter(self.d, self.membre, '', p.id)
+    def test_cinq_essais_par_jour_tous_jeux_ensemble(self):
+        duo = list(Jeu.objects.filter(est_actif=True, mode='duo'))
+        quiz, vf = self.jeu('quiz-solo'), self.jeu('vrai-ou-faux-solo')
+        c3 = Utilisateur.objects.create_user('C3', pseudonyme='C3')
+        d2 = Discussion.objects.create(participant1_user=c3, participant2_user=self.membre)
+
+        def a_deux(d, jeu, lanceur, invite):
+            p = services.lancer(d, lanceur, '', jeu.id)
+            services.repondre(d, invite, '', p.id, True)
+            return services.quitter(d, invite, '', p.id)
+
+        def restantes():
+            return [services.parties_restantes(u) for u in (self.membre, c3, self.abonne)]
+
+        def vieillir(modele, **temps):
+            modele.objects.update(cree_le=timezone.now() - timezone.timedelta(**temps))
+
+        self.assertEqual(restantes(), [5, 5, None])
+        p = services.lancer(d2, self.membre, '', duo[0].id)
+        services.repondre(d2, c3, '', p.id, False)                # refusée : ne compte pas
+        self.assertEqual(restantes(), [5, 5, None])
+        a_deux(d2, duo[0], self.membre, c3)                       # compte pour les deux
+        self.assertEqual(restantes(), [4, 4, None])
+        a_deux(self.d, duo[1], self.abonne, self.membre)          # l'abonné ne perd rien, l'autre si
+        self.assertEqual(restantes(), [3, 4, None])
+        services.commencer_solo(quiz, self.membre, '')
+        services.commencer_solo(quiz, self.membre, '')            # reprend la même : compte une fois
+        self.assertEqual(restantes(), [2, 4, None])
+        self.client.force_login(self.membre)
+        self.assertContains(self.client.get('/jeux/'), 'Il te reste 2 essais')
+        en_attente = services.lancer(d2, c3, '', duo[2].id)
+        a_deux(self.d, duo[2], self.membre, self.abonne)
+        neuve = services.commencer_solo(vf, self.membre, '')
+        self.assertEqual(services.commencer_solo(vf, self.membre, ''), neuve)   # double clic
+        self.assertEqual(restantes(), [0, 4, None])
+
+        # Tout est bloqué : à deux, seul, et même une partie quittée avant la fin
+        PartieSolo.objects.update(cree_le=timezone.now() - timezone.timedelta(seconds=11))
+        for refuse in (lambda: services.lancer(self.d, self.membre, '', duo[5].id),
+                       lambda: services.commencer_solo(quiz, self.membre, ''),
+                       lambda: services.commencer_solo(vf, self.membre, '')):
             with self.assertRaises(services.JeuRefuse) as refus:
-                services.lancer(self.d, self.membre, '', jeu.id)
+                refuse()
             self.assertTrue(refus.exception.premium)
-        Partie.objects.update(cree_le=timezone.now() - timezone.timedelta(days=1))
-        services.lancer(self.d, self.membre, '', self.jeu('morpion').id)  # le lendemain
+        self.assertEqual(self.client.get(f'/jeux/partie/{neuve.pk}/').status_code, 200)   # la 5e se termine
+        r = self.client.get('/jeux/')
+        self.assertContains(r, 'Tes 5 essais sont terminés')
+        self.assertContains(r, 'S’abonner')
+        # L'autre ne peut pas l'inviter : chacun a son message, personne ne perd d'essai
+        for p in (services.repondre(d2, self.membre, '', en_attente.id, True),
+                  services.lancer(d2, c3, '', duo[3].id)):
+            self.assertEqual(p.statut, 'refusee')
+            moi, lui = services.vue_partie(p, self.membre, ''), services.vue_partie(p, c3, '')
+            self.assertEqual((moi['epuise'], lui['epuise']), ('moi', 'autre'))
+            self.assertIn('600 FCFA', moi['message'])
+            self.assertIn('ne peut plus jouer', lui['message'])
+        self.assertEqual(restantes(), [0, 4, None])
+        vieillir(Partie, days=1)
+        vieillir(PartieSolo, days=1)
+        self.assertEqual(restantes(), [5, 5, None])
+        self.assertContains(self.client.get('/jeux/'), 'Tu as 5 essais par jour')
 
     def test_quitter_previent_l_autre(self):
         p = services.lancer(self.d, self.abonne, '', self.jeu('morpion').id)
@@ -304,6 +349,7 @@ class PartiesTests(TestCase):
         vues = [services.vue_partie(p, u, '') for u in (self.membre, self.abonne)]
         self.assertEqual([(v['abandon'], v['jai_quitte']) for v in vues], [(True, True), (True, False)])
 
+    @override_settings(PARTIES_GRATUITES_JOUR=99)
     def test_pas_de_repetition(self):
         vues = []
         for _ in range(30):
@@ -316,6 +362,7 @@ class PartiesTests(TestCase):
         p = services.repondre(self.d, self.membre, '', p.id, True)
         self.assertEqual(set(p.donnees['question_ids']), set(vues[:10]))
 
+    @override_settings(PARTIES_GRATUITES_JOUR=99)
     def test_tous_les_jeux_duo_demarrent(self):
         for jeu in Jeu.objects.filter(mode='duo', est_actif=True):
             p = services.lancer(self.d, self.abonne, '', jeu.id)
@@ -326,7 +373,7 @@ class PartiesTests(TestCase):
     def test_solo_complet_et_limite(self):
         self.client.force_login(self.membre)
         url = reverse('games:commencer_solo', args=['quiz-solo'])
-        for _ in range(2):
+        for _ in range(5):
             r = self.client.post(url)
             p = PartieSolo.objects.latest('id')
             self.assertRedirects(r, reverse('games:partie_solo', args=[p.id]))
@@ -361,6 +408,7 @@ class PartiesTests(TestCase):
         self.assertRedirects(r, '/compte/connexion/?next=/jeux/')
         self.assertFalse(PartieSolo.objects.exists())
 
+    @override_settings(PARTIES_GRATUITES_JOUR=99)
     def test_pseudo_jamais_envoye_a_l_autre(self):
         self.membre.pseudonyme = 'PSEUDO-SECRET'
         self.membre.save()

@@ -62,7 +62,7 @@ class TempsReelTests(TransactionTestCase):
         d = Discussion.objects.create(participant1_user=x15, participant2_user=b22)
         morpion = Jeu.objects.get(slug='morpion')
         epuise = Jeu.objects.get(slug='action-verite-duo')
-        for _ in range(2):  # ses 2 parties du jour sont déjà jouées
+        for _ in range(5):  # ses 5 parties du jour sont déjà jouées
             Partie.objects.create(discussion=d, jeu=epuise, statut='terminee', lanceur_user=x15)
 
         def ouvrir(user):
@@ -84,6 +84,7 @@ class TempsReelTests(TransactionTestCase):
                 self.assertTrue((await c.connect())[0])
             await a.send_json_to({'action': 'invite_jeu', 'jeu_id': epuise.id})
             self.assertTrue((await lire(a, 'jeu_refus'))['premium'])
+            await Partie.objects.all().adelete()               # le lendemain
             await a.send_json_to({'action': 'invite_jeu', 'jeu_id': morpion.id})
             vue = (await lire(b, 'jeu'))['vue']
             self.assertFalse(vue['lanceur'])

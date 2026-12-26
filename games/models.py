@@ -30,9 +30,6 @@ class Jeu(models.Model):
     ordre = models.PositiveIntegerField('Ordre', default=0)
     mode = models.CharField('Mode', max_length=10, choices=MODE_CHOICES, default='duo')
     moteur = models.CharField('Moteur', max_length=20, choices=MOTEUR_CHOICES, blank=True)
-    limite_jour = models.PositiveIntegerField(
-        'Parties gratuites par jour', null=True, blank=True, help_text='Vide = illimité',
-    )
 
     class Meta:
         verbose_name = 'Jeu'

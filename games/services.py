@@ -1,6 +1,7 @@
 """Parties : lancement, limites, choix des questions et enregistrement."""
 import random
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -44,11 +45,35 @@ def role_dans(discussion, user, guest_id):
     return '2' if guest_id and discussion.participant2_guest == guest_id else None
 
 
-def _verifier_limite(jeu, deja_jouees):
-    if jeu.limite_jour is not None and deja_jouees >= jeu.limite_jour:
-        raise JeuRefuse(
-            f'Tu as joué tes {jeu.limite_jour} parties du jour à ce jeu. '
-            'Passe Premium pour jouer sans limite, ou reviens demain.', premium=True)
+def parties_restantes(user):
+    """Essais qui restent aujourd'hui, tous jeux ensemble. None = sans limite."""
+    if _est_premium(user):
+        return None
+    if not _connecte(user):
+        return settings.PARTIES_GRATUITES_JOUR
+    jour = timezone.localdate()
+    # À deux, une partie acceptée compte pour les deux joueurs ; refusée, pour personne
+    jouees = (Partie.objects.filter(
+        Q(discussion__participant1_user=user.pk) | Q(discussion__participant2_user=user.pk),
+        statut__in=('en_cours', 'terminee'), cree_le__date=jour).count()
+              + PartieSolo.objects.filter(joueur_user=user.pk, cree_le__date=jour).count())
+    return max(0, settings.PARTIES_GRATUITES_JOUR - jouees)
+
+
+def _essais_finis():
+    return (f'Tes {settings.PARTIES_GRATUITES_JOUR} essais sont terminés. Reviens demain, ou prends un abonnement '
+            f'à {settings.PREMIUM_PRIX_FCFA} FCFA par mois pour jouer sans limite.')
+
+
+def _verifier_limite(user):
+    if parties_restantes(user) == 0:
+        raise JeuRefuse(_essais_finis(), premium=True)
+
+
+def _role_epuise(discussion):
+    """Rôle du premier joueur qui n'a plus d'essai, sinon None."""
+    joueurs = {'1': discussion.participant1_user, '2': discussion.participant2_user}
+    return next((role for role, user in joueurs.items() if parties_restantes(user) == 0), None)
 
 
 # --- Choix des questions ---
@@ -138,16 +163,15 @@ def lancer(discussion, user, guest_id, jeu_id):
     if discussion.parties.filter(statut='en_cours').exists():
         raise JeuRefuse('Une partie est déjà en cours. Terminez-la ou quittez-la d’abord.')
 
-    premium = _est_premium(user)
-    if jeu.is_premium and not premium:
+    if jeu.is_premium and not _est_premium(user):
         raise JeuRefuse(f'« {jeu.nom} » se lance avec Premium.', premium=True)
-    if not premium:
-        # Seules les parties lancées et acceptées comptent
-        _verifier_limite(jeu, Partie.objects.filter(
-            jeu=jeu, statut__in=('en_cours', 'terminee'),
-            cree_le__date=timezone.localdate(), lanceur_user=user.pk).count())
+    _verifier_limite(user)
     discussion.parties.filter(statut='invitation').update(statut='refusee')
-    return Partie.objects.create(discussion=discussion, jeu=jeu, statut='invitation', lanceur_user_id=user.pk)
+    # L'autre n'a plus d'essai : la partie ne s'ouvre pas, et chacun est prévenu
+    epuise = _role_epuise(discussion)
+    return Partie.objects.create(
+        discussion=discussion, jeu=jeu, lanceur_user_id=user.pk,
+        statut='refusee' if epuise else 'invitation', donnees={'epuise': epuise} if epuise else {})
 
 
 def _partie(partie_id, discussion):
@@ -168,9 +192,13 @@ def repondre(discussion, user, guest_id, partie_id, accepter):
         return None
     if accepter:
         _exiger_compte(user)
-        partie.donnees = _donnees(
-            partie.jeu, ['1', '2'], _parties_des_joueurs(discussion, partie.jeu))
-        partie.statut = 'en_cours'
+        epuise = _role_epuise(discussion)   # un essai a pu être joué ailleurs depuis l'invitation
+        if epuise:
+            partie.donnees, partie.statut = {'epuise': epuise}, 'refusee'
+        else:
+            partie.donnees = _donnees(
+                partie.jeu, ['1', '2'], _parties_des_joueurs(discussion, partie.jeu))
+            partie.statut = 'en_cours'
     else:
         partie.statut = 'refusee'
     partie.save(update_fields=['donnees', 'statut'])
@@ -219,8 +247,12 @@ def vue_partie(partie, user, guest_id):
         'lanceur': role == _role_lanceur(partie),
         'abandon': bool(partie.donnees.get('abandon')),
         'jai_quitte': partie.donnees.get('abandon') == role,
-        'promo': partie.jeu.limite_jour is not None and not _est_premium(user),
+        'restantes': parties_restantes(user) if partie.statut == 'terminee' else None,
     }
+    if partie.donnees.get('epuise'):
+        v['epuise'] = 'moi' if partie.donnees['epuise'] == role else 'autre'
+        v['message'] = (_essais_finis() if v['epuise'] == 'moi' else
+                        'L’inconnu ne peut plus jouer aujourd’hui. Vous pouvez continuer à discuter.')
     if partie.statut in ('en_cours', 'terminee') and not v['abandon']:
         v['etat'] = moteur.vue(partie.donnees, role)
     return v
@@ -249,10 +281,12 @@ def commencer_solo(jeu, user, guest_id, niveau='facile'):
     miennes = parties_solo(user, guest_id).filter(jeu=jeu)
     du_jour = miennes.filter(cree_le__date=timezone.localdate())
     en_cours = du_jour.filter(statut='en_cours').first()
+    # Essais finis : même une partie quittée ne se rouvre pas (sauf double clic sur « Jouer »)
+    if not en_cours or timezone.now() - en_cours.cree_le > timezone.timedelta(seconds=10):
+        _verifier_limite(user)
     if en_cours and (jeu.moteur not in ('memory', 'mots') or en_cours.donnees.get('niveau') == niveau):
         return en_cours
-    if not _est_premium(user):
-        _verifier_limite(jeu, du_jour.count())
+    _verifier_limite(user)
     if niveau not in moteur.NIVEAUX:
         niveau = 'facile'
     return PartieSolo.objects.create(

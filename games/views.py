@@ -17,6 +17,7 @@ def liste_jeux(request):
     return render(request, 'games/liste.html', {
         'jeux_duo': [j for j in jeux if j.mode == 'duo'],
         'jeux_solo': [j for j in jeux if j.mode == 'solo'],
+        'restantes': services.parties_restantes(request.user),
     })
 
 
@@ -36,6 +37,7 @@ def commencer_solo(request, slug):
 
 def _vue_solo(partie):
     return {
+        'restantes': services.parties_restantes(partie.joueur_user) if partie.statut == 'terminee' else None,
         'id': partie.pk, 'statut': partie.statut, 'etat': moteur.vue(partie.donnees, '1'),
         'jeu': {'id': partie.jeu_id, 'nom': partie.jeu.nom, 'icone': partie.jeu.icone},
     }

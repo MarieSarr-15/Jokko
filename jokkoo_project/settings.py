@@ -150,6 +150,7 @@ LOGOUT_REDIRECT_URL = 'home'
 # Premium
 PREMIUM_PRIX_FCFA = 600
 PREMIUM_DUREE_JOURS = 30
+PARTIES_GRATUITES_JOUR = 5   # sans Premium, tous les jeux ensemble
 
 # Paiement à la main : lien Wave Business, validé sur /paiements/tableau-de-bord/
 # PAIEMENT_MANUEL=False dans .env pour repasser au paiement automatique (SasPay)

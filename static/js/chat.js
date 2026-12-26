@@ -75,6 +75,7 @@
     ouvrirPanneau(texte);
     $('jeuZone').insertAdjacentHTML('beforeend', `<div class="jeu-actions">${boutons}<button type="button" class="btn btn-jk-ghost btn-sm" data-fermer>Fermer</button></div>`);
   }
+  const boutonPremium = '<a class="btn btn-jk btn-sm" href="/premium/" target="_blank" rel="noopener">S’abonner</a>';
   function passager(texte) { ouvrirPanneau(texte); cacher = setTimeout(fermerPanneau, 4000); }
 
   const fermerListe = () => bootstrap.Collapse.getOrCreateInstance($('jeuxBox'), { toggle: false }).hide();
@@ -128,7 +129,8 @@
     }
     invitation.hide();
     if (vue.statut === 'refusee') {
-      if (vue.lanceur) passager('Invitation refusée ou annulée.'); else fermerPanneau();
+      if (vue.epuise) avis(esc(vue.message), vue.epuise === 'moi' ? boutonPremium : '');
+      else if (vue.lanceur) passager('Invitation refusée ou annulée.'); else fermerPanneau();
     } else if (vue.abandon) {
       if (vue.jai_quitte) passager('Tu as quitté le jeu.');
       else {
@@ -259,7 +261,7 @@
     } else if (data.type === 'jeu') recevoirJeu(data.vue);
     else if (data.type === 'jeu_refus') {
       if (enCours) bulle('system', data.message);
-      else if (data.premium) avis(esc(data.message), '<a class="btn btn-jk btn-sm" href="/premium/" target="_blank" rel="noopener">Passer Premium</a>');
+      else if (data.premium) avis(esc(data.message), boutonPremium);
       else passager(esc(data.message));
     }
   };

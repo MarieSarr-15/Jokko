@@ -5,31 +5,31 @@ import random
 from .defis import ACTIONS, COMPATIBILITE, DILEMMES, VERITES
 from .faits import PHRASES, TABLES
 
-# slug, nom, icône, moteur, mode, premium, limite par jour (None = illimité), description
+# slug, nom, icône, moteur, mode, premium, description
 JEUX = [
-    ('quiz-duo', 'Quiz à deux', '🧠', 'quiz', 'duo', False, 2,
+    ('quiz-duo', 'Quiz à deux', '🧠', 'quiz', 'duo', False,
      '10 questions, les mêmes pour vous deux. Le meilleur score gagne.'),
-    ('vrai-ou-faux-duo', 'Vrai ou faux à deux', '✅', 'vf', 'duo', False, 2,
+    ('vrai-ou-faux-duo', 'Vrai ou faux à deux', '✅', 'vf', 'duo', False,
      '10 affirmations, 7 secondes chacune. Le meilleur score gagne.'),
-    ('calcul-rapide', 'Calcul rapide', '⚡', 'calcul', 'duo', False, 2,
+    ('calcul-rapide', 'Calcul rapide', '⚡', 'calcul', 'duo', False,
      '3 réponses, 5 secondes. Le plus rapide marque un point de plus.'),
-    ('morpion', 'Morpion', '⭕', 'morpion', 'duo', False, 2,
+    ('morpion', 'Morpion', '⭕', 'morpion', 'duo', False,
      '64 cases, 3 secondes par tour : trouve plus de ✕ que l’autre.'),
-    ('pierre-feuille-ciseaux', 'Pierre, feuille, ciseaux', '✊', 'pfc', 'duo', False, 2,
+    ('pierre-feuille-ciseaux', 'Pierre, feuille, ciseaux', '✊', 'pfc', 'duo', False,
      'Trouve les 3 parmi plein d’emojis, avant l’autre, en 5 secondes.'),
-    ('action-verite-duo', 'Action ou vérité', '🔥', 'aov', 'duo', False, 2,
+    ('action-verite-duo', 'Action ou vérité', '🔥', 'aov', 'duo', False,
      'Chacun son tour : relève le défi ou réponds franchement.'),
-    ('tu-preferes-duo', 'Tu préfères ?', '🤔', 'preferes', 'duo', False, 2,
+    ('tu-preferes-duo', 'Tu préfères ?', '🤔', 'preferes', 'duo', False,
      '10 dilemmes, puis découvrez vos points communs.'),
-    ('compatibilite-duo', 'Test de compatibilité', '💫', 'compat', 'duo', False, 2,
+    ('compatibilite-duo', 'Test de compatibilité', '💫', 'compat', 'duo', False,
      '10 questions, puis votre score de compatibilité en %.'),
-    ('quiz-solo', 'Quiz', '🧠', 'quiz', 'solo', False, 2,
+    ('quiz-solo', 'Quiz', '🧠', 'quiz', 'solo', False,
      '10 questions sur le Sénégal et la culture générale, 15 secondes chacune.'),
-    ('vrai-ou-faux-solo', 'Vrai ou faux', '✅', 'vf', 'solo', False, 2,
+    ('vrai-ou-faux-solo', 'Vrai ou faux', '✅', 'vf', 'solo', False,
      '10 affirmations : à toi de démêler le vrai du faux.'),
-    ('memory', 'Memory', '🃏', 'memory', 'solo', False, 2,
+    ('memory', 'Memory', '🃏', 'memory', 'solo', False,
      'Retrouve les paires en un minimum de coups.'),
-    ('mots-meles', 'Mots mêlés', '🔎', 'mots', 'solo', False, 2,
+    ('mots-meles', 'Mots mêlés', '🔎', 'mots', 'solo', False,
      'Trouve les mots cachés dans les lettres mélangées.'),
 ]
 

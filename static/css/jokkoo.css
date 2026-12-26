@@ -306,6 +306,11 @@ body::after {
   margin-bottom: 1.5rem;
 }
 
+.jk-essais { margin-bottom: 2rem; padding: 1.1rem 1.25rem; border-color: var(--jk-purple, #9B2DFF); text-align: center; }
+.jk-essais p { margin: 0; }
+.jk-essais strong { font-size: 1.2rem; }
+.jk-essais .btn { margin-top: 0.9rem; }
+
 /* Panels / cards interaction */
 .jk-panel {
   background: rgba(18, 37, 72, 0.72);

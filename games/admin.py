@@ -5,7 +5,7 @@ from .models import Jeu, Partie, PartieSolo, QuestionJeu
 
 @admin.register(Jeu)
 class JeuAdmin(admin.ModelAdmin):
-    list_display = ('nom', 'mode', 'is_premium', 'limite_jour', 'est_actif', 'ordre')
+    list_display = ('nom', 'mode', 'is_premium', 'est_actif', 'ordre')
     list_filter = ('mode', 'is_premium', 'est_actif')
     prepopulated_fields = {'slug': ('nom',)}
 

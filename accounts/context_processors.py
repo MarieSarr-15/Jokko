@@ -11,5 +11,6 @@ def jokkoo_user(request):
     return {
         'guest_id': getattr(request, 'guest_id', ''),
         'est_premium': est_premium,
+        'parties_gratuites': settings.PARTIES_GRATUITES_JOUR,
         'premium_prix': settings.PREMIUM_PRIX_FCFA,
     }

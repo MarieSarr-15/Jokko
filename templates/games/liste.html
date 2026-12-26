@@ -2,8 +2,20 @@
 {% block title %}Jeux{% endblock %}
 {% block content %}
 <div class="container jk-section">
+  {% if not est_premium %}
+  <div class="jk-panel jk-essais" role="status">
+    {% if restantes == 0 %}
+    <p><strong>🔒 Tes {{ parties_gratuites }} essais sont terminés.</strong><br>Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour jouer sans limite.</p>
+    <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
+    {% elif restantes < parties_gratuites %}
+    <p><strong>🎮 Il te reste {{ restantes }} essai{{ restantes|pluralize }} aujourd’hui</strong><br>Pour tous les jeux, individuels ou à deux.</p>
+    {% else %}
+    <p><strong>🎮 Tu as {{ parties_gratuites }} essais par jour pour tous les jeux</strong><br>Individuels ou à deux, c’est toi qui choisis !</p>
+    {% endif %}
+  </div>
+  {% endif %}
   <h2>Jeux individuels</h2>
-  <p class="sub">{% if user.is_superuser %}Parties illimitées.{% elif est_premium %}Parties illimitées avec Premium.{% else %}2 parties gratuites par jour dans chaque jeu.{% endif %}</p>
+  <p class="sub">{% if user.is_superuser %}Parties illimitées.{% elif est_premium %}Parties illimitées avec Premium.{% else %}Joue seul, quand tu veux.{% endif %}</p>
   <div class="row g-3">
     {% for jeu in jeux_solo %}
     <div class="col-md-6 col-lg-3">
@@ -27,7 +39,7 @@
   </div>
 
   <h2 class="mt-5">Jouer à deux</h2>
-  <p class="sub">Lance ces jeux pendant une discussion.{% if not est_premium %} 2 parties gratuites par jour dans chaque jeu. Ton invité joue gratuitement.{% endif %}</p>
+  <p class="sub">Lance ces jeux pendant une discussion.{% if not est_premium %} Chaque partie utilise 1 essai pour toi et 1 pour l’inconnu.{% endif %}</p>
   <p class="text-center appel-zone"><a href="{% url 'matching:chercher' %}" class="appel">
     <svg class="appel-tetes" viewBox="0 0 82 50" aria-hidden="true"><circle cx="25" cy="25" r="23" fill="#2B7FFF" stroke="#fff" stroke-width="2.5"/><circle cx="25" cy="18" r="7" fill="#fff"/><ellipse cx="25" cy="34" rx="11.5" ry="7.5" fill="#fff"/><circle cx="57" cy="25" r="23" fill="#9B2DFF" stroke="#fff" stroke-width="2.5"/><circle cx="57" cy="18" r="7" fill="#fff"/><ellipse cx="57" cy="34" rx="11.5" ry="7.5" fill="#fff"/></svg>
     <span>Chercher un inconnu pour jouer</span>
@@ -41,9 +53,7 @@
         <p class="text-muted">{{ jeu.description }}</p>
         {% if jeu.is_premium and not est_premium %}
           <a href="{% url 'subscriptions:premium' %}" class="jk-cadenas stretched-link" aria-label="{{ jeu.nom }} : réservé à Premium"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2.5 0h5V7a2.5 2.5 0 0 0-5 0v3zM12 14a1.6 1.6 0 0 0-.8 3v1.6h1.6V17a1.6 1.6 0 0 0-.8-3z" fill="currentColor"/></svg></a>
-        {% elif jeu.limite_jour and not est_premium %}
-          <span class="jk-limite">{{ jeu.limite_jour }} parties par jour</span>
-        {% else %}
+        {% elif est_premium %}
           <span class="jk-limite">Illimité</span>
         {% endif %}
       </div>
