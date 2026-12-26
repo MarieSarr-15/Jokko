@@ -5,12 +5,12 @@
   {% if not est_premium %}
   <div class="jk-panel jk-essais" role="status">
     {% if restantes == 0 %}
-    <p><strong>🔒 Tes {{ parties_gratuites }} essais sont terminés.</strong><br>Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour jouer sans limite.</p>
+    <p><strong>🔒 Tu as déjà joué {{ parties_gratuites }} fois aujourd’hui.</strong><br>Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour jouer sans limite.</p>
     <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
     {% elif restantes < parties_gratuites %}
-    <p><strong>🎮 Il te reste {{ restantes }} essai{{ restantes|pluralize }} aujourd’hui</strong><br>Pour tous les jeux, individuels ou à deux.</p>
+    <p><strong>🎮 Tu peux encore jouer {{ restantes }} fois aujourd’hui</strong><br>Choisis les jeux que tu veux, individuels ou à deux.</p>
     {% else %}
-    <p><strong>🎮 Tu as {{ parties_gratuites }} essais par jour pour tous les jeux</strong><br>Individuels ou à deux, c’est toi qui choisis !</p>
+    <p><strong>🎮 Tu peux jouer {{ parties_gratuites }} fois par jour en tout, sans abonnement</strong><br>Choisis les jeux que tu veux, individuels ou à deux.</p>
     {% endif %}
   </div>
   {% endif %}
@@ -39,7 +39,7 @@
   </div>
 
   <h2 class="mt-5">Jouer à deux</h2>
-  <p class="sub">Lance ces jeux pendant une discussion.{% if not est_premium %} Chaque partie utilise 1 essai pour toi et 1 pour l’inconnu.{% endif %}</p>
+  <p class="sub">Lance ces jeux pendant une discussion.{% if not est_premium %} Chaque partie compte 1 fois pour toi et 1 fois pour l’inconnu.{% endif %}</p>
   <p class="text-center appel-zone"><a href="{% url 'matching:chercher' %}" class="appel">
     <svg class="appel-tetes" viewBox="0 0 82 50" aria-hidden="true"><circle cx="25" cy="25" r="23" fill="#2B7FFF" stroke="#fff" stroke-width="2.5"/><circle cx="25" cy="18" r="7" fill="#fff"/><ellipse cx="25" cy="34" rx="11.5" ry="7.5" fill="#fff"/><circle cx="57" cy="25" r="23" fill="#9B2DFF" stroke="#fff" stroke-width="2.5"/><circle cx="57" cy="18" r="7" fill="#fff"/><ellipse cx="57" cy="34" rx="11.5" ry="7.5" fill="#fff"/></svg>
     <span>Chercher un inconnu pour jouer</span>

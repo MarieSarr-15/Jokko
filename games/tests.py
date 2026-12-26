@@ -311,7 +311,7 @@ class PartiesTests(TestCase):
         services.commencer_solo(quiz, self.membre, '')            # reprend la même : compte une fois
         self.assertEqual(restantes(), [2, 4, None])
         self.client.force_login(self.membre)
-        self.assertContains(self.client.get('/jeux/'), 'Il te reste 2 essais')
+        self.assertContains(self.client.get('/jeux/'), 'Tu peux encore jouer 2 fois')
         en_attente = services.lancer(d2, c3, '', duo[2].id)
         a_deux(self.d, duo[2], self.membre, self.abonne)
         neuve = services.commencer_solo(vf, self.membre, '')
@@ -328,7 +328,7 @@ class PartiesTests(TestCase):
             self.assertTrue(refus.exception.premium)
         self.assertEqual(self.client.get(f'/jeux/partie/{neuve.pk}/').status_code, 200)   # la 5e se termine
         r = self.client.get('/jeux/')
-        self.assertContains(r, 'Tes 5 essais sont terminés')
+        self.assertContains(r, 'Tu as déjà joué 5 fois aujourd’hui')
         self.assertContains(r, 'S’abonner')
         # L'autre ne peut pas l'inviter : chacun a son message, personne ne perd d'essai
         for p in (services.repondre(d2, self.membre, '', en_attente.id, True),
@@ -342,7 +342,7 @@ class PartiesTests(TestCase):
         vieillir(Partie, days=1)
         vieillir(PartieSolo, days=1)
         self.assertEqual(restantes(), [5, 5, None])
-        self.assertContains(self.client.get('/jeux/'), 'Tu as 5 essais par jour')
+        self.assertContains(self.client.get('/jeux/'), 'Tu peux jouer 5 fois par jour en tout, sans abonnement')
 
     def test_quitter_previent_l_autre(self):
         p = services.lancer(self.d, self.abonne, '', self.jeu('morpion').id)

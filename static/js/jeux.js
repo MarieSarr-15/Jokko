@@ -328,7 +328,7 @@ window.JokkooJeux = (function () {
       const reste = v.moteur === 'morpion' ? morpion(v) : v.moteur === 'mots' ? grilleMots(v)
         : v.moteur === 'compat' ? `<div class="compat-barre"><span style="width:${v.pourcentage}%"></span></div><p class="jeu-question text-center">${messageCompat(v.pourcentage)}</p>` : '';
       const n = vue.restantes;
-      const promo = n == null ? '' : `<p class="jeu-info">${n ? `Il te reste ${n} essai${n > 1 ? 's' : ''} aujourd’hui.` : 'Tes essais du jour sont terminés. Reviens demain, ou <a href="/premium/" target="_blank" rel="noopener">abonne-toi</a> pour jouer sans limite.'}</p>`;
+      const promo = n == null ? '' : `<p class="jeu-info">${n ? `Tu peux encore jouer ${n} fois aujourd’hui.` : 'Tu as fini de jouer pour aujourd’hui. Reviens demain, ou <a href="/premium/" target="_blank" rel="noopener">abonne-toi</a> pour jouer sans limite.'}</p>`;
       return `<div class="jeu-fin${v.moteur === 'compat' ? ' compat' : ''}"><p class="jeu-titre-fin">${esc(titre)}</p><p class="jeu-score-fin">${esc(detail)}</p></div>${reste}${promo}<div class="jeu-actions">${actionsFin(vue)}</div>`;
     }
 
