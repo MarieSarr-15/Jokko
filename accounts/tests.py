@@ -7,6 +7,7 @@ from games import services
 from games.models import Jeu
 from matching.models import FileAttente
 
+from . import presence
 from .models import Utilisateur
 from .pseudos import nouveau_pseudo
 
@@ -77,3 +78,51 @@ class CompteTests(TestCase):
         c.post(reverse('accounts:connexion'), {'username': u.email, 'password': MDP})
         d.refresh_from_db()
         self.assertIsNone(d.participant2_user)
+
+
+class PresenceTests(TestCase):
+    def setUp(self):
+        presence._vus.clear()
+        self.addCleanup(presence._vus.clear)
+
+    def signal(self, client, lieu=''):
+        r = client.post(reverse('accounts:presence'), {'lieu': lieu})
+        self.assertEqual((r.status_code, r.content), (204, b''))   # le visiteur ne voit aucun nombre
+
+    def test_membres_et_inconnus(self):
+        self.signal(self.client)                                   # pas de cookie : pas une vraie page
+        self.assertEqual(presence.compter()['total'], 0)
+        inconnus = [self.client_class() for _ in range(3)]
+        for c, lieu in zip(inconnus, ('discussion', 'jeu', 'nimporte')):
+            c.get('/')
+            self.signal(c, lieu)
+            self.signal(c, lieu)                                   # la même personne compte une fois
+        self.assertEqual(presence.compter(), {
+            'total': 3, 'membres': 0, 'inconnus': 3, 'discussion': 1, 'recherche': 0, 'jeu': 1})
+        inconnus[0].force_login(Utilisateur.objects.create_user('m', pseudonyme='M1'))
+        self.signal(inconnus[0], 'recherche')                      # il se connecte : toujours une personne
+        v = presence.compter()
+        self.assertEqual((v['total'], v['membres'], v['inconnus'], v['recherche']), (3, 1, 2, 1))
+
+    def test_disparait_apres_son_depart(self):
+        presence.signaler(None, 'a', '', maintenant=1000)
+        presence.signaler(None, 'b', '', maintenant=1060)
+        self.assertEqual(presence.compter(maintenant=1080)['total'], 2)
+        self.assertEqual(presence.compter(maintenant=1100)['total'], 1)
+        self.assertEqual(presence.compter(maintenant=1200)['total'], 0)
+
+    def test_seul_l_admin_voit_le_nombre(self):
+        url = reverse('payments:tableau') + '?vue=en_ligne'
+        inconnu = self.client_class()
+        inconnu.get('/')
+        self.signal(inconnu, 'discussion')
+        self.assertEqual(inconnu.get(url).status_code, 302)
+        self.client.force_login(Utilisateur.objects.create_user('m', pseudonyme='M1'))
+        for suite in ('', '&partiel=1'):
+            self.assertEqual(self.client.get(url + suite).status_code, 404)
+        self.assertNotContains(self.client.get('/'), 'En ligne')
+        self.client.force_login(Utilisateur.objects.create_superuser('c', pseudonyme='C1'))
+        self.signal(self.client)                                   # l'admin ne se compte pas
+        r = self.client.get(url)
+        self.assertContains(r, 'Inconnus sans compte')
+        self.assertEqual((r.context['en_ligne']['total'], r.context['en_ligne']['discussion']), (1, 1))

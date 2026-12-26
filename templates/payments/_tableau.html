@@ -1,11 +1,25 @@
 <nav class="jk-stats" aria-label="Tableau de bord">
+  <a class="jk-panel en-ligne{% if vue == 'en_ligne' %} actif{% endif %}" href="?vue=en_ligne"{% if vue == 'en_ligne' %} aria-current="page"{% endif %}><span>🟢 En ligne maintenant</span><strong>{{ en_ligne.total }}</strong></a>
   <a class="jk-panel{% if vue == 'valider' %} actif{% endif %}" href="?vue=valider"{% if vue == 'valider' %} aria-current="page"{% endif %}><span>🔔 À valider</span><strong>{{ attente|length }}</strong></a>
   <a class="jk-panel{% if vue == 'abonnes' %} actif{% endif %}" href="?vue=abonnes"{% if vue == 'abonnes' %} aria-current="page"{% endif %}><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></a>
   <a class="jk-panel{% if vue == 'paiements' %} actif{% endif %}" href="?vue=paiements"{% if vue == 'paiements' %} aria-current="page"{% endif %}><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></a>
   <a class="jk-panel{% if vue == 'membres' %} actif{% endif %}" href="?vue=membres"{% if vue == 'membres' %} aria-current="page"{% endif %}><span>👥 Membres</span><strong>{{ membres }}</strong></a>
 </nav>
 
-{% if vue == 'abonnes' %}
+{% if vue == 'en_ligne' %}
+<h3 class="mt-4">En ligne maintenant</h3>
+<div class="jk-panel">
+  <div class="jk-ligne"><span>👤 Membres connectés</span><strong>{{ en_ligne.membres }}</strong></div>
+  <div class="jk-ligne"><span>🕶️ Inconnus sans compte</span><strong>{{ en_ligne.inconnus }}</strong></div>
+</div>
+<h3 class="mt-4">Ce qu’ils font</h3>
+<div class="jk-panel">
+  <div class="jk-ligne"><span>💬 En discussion</span><strong>{{ en_ligne.discussion }}</strong></div>
+  <div class="jk-ligne"><span>🎮 En train de jouer</span><strong>{{ en_ligne.jeu }}</strong></div>
+  <div class="jk-ligne"><span>🔎 Cherchent quelqu’un</span><strong>{{ en_ligne.recherche }}</strong></div>
+</div>
+<p class="text-muted mt-3">Ton compte admin n’est pas compté. Quelqu’un qui part disparaît du compte après 1 min 30.</p>
+{% elif vue == 'abonnes' %}
 <h3 class="mt-4">Abonnés Premium</h3>
 <div class="jk-panel">
 {% for a in abonnes %}

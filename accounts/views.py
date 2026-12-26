@@ -1,16 +1,20 @@
 """Vues comptes et page d'accueil."""
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from games.models import Jeu
 from payments.services import PaiementService
 from subscriptions.models import Abonnement
 
+from . import presence
 from .forms import ConnexionForm, InscriptionForm, MotDePasseForm
 from .services import rattacher_invite
 
@@ -18,6 +22,18 @@ from .services import rattacher_invite
 def home(request):
     """Page d'accueil Jokkoo."""
     return render(request, 'home.html')
+
+
+@csrf_exempt
+@require_POST
+def signaler_presence(request):
+    """Une page ouverte dit « je suis là ». Aucun nombre n'est renvoyé : seul l'admin les voit."""
+    user = request.user
+    # Sans cookie, ce n'est pas une vraie page ouverte ; l'admin ne se compte pas
+    if settings.SESSION_COOKIE_NAME in request.COOKIES and not user.is_superuser:
+        membre = user.pk if user.is_authenticated and not user.is_guest else None
+        presence.signaler(membre, request.guest_id, request.POST.get('lieu', ''))
+    return HttpResponse(status=204)
 
 
 def _entrer(request, form, page, bienvenue):

@@ -10,4 +10,5 @@ urlpatterns = [
     path('deconnexion/', views.deconnexion, name='deconnexion'),
     path('profil/', views.profil, name='profil'),
     path('profil/mot-de-passe/', views.changer_mot_de_passe, name='mot_de_passe'),
+    path('presence/', views.signaler_presence, name='presence'),
 ]

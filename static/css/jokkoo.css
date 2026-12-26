@@ -133,6 +133,8 @@ body::after {
 .jk-stats span { display: block; font-size: 0.9rem; opacity: 0.8; }
 .jk-stats strong { font-size: 1.6rem; }
 .jk-stats small { font-size: 0.8rem; }
+.jk-stats .en-ligne { grid-column: 1 / -1; }
+.jk-stats .en-ligne strong { font-size: 2.2rem; }
 @media (min-width: 992px) { .jk-stats { grid-template-columns: repeat(4, 1fr); } }
 .jk-ligne { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; }
 .jk-ligne + .jk-ligne { border-top: 1px solid rgba(255,255,255,0.1); }
