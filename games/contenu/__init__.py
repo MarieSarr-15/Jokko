@@ -3,7 +3,7 @@ import hashlib
 import random
 
 from .defis import ACTIONS, COMPATIBILITE, DILEMMES, VERITES
-from .faits import PHRASES, TABLES
+from . import faits as serie1, faits2 as serie2
 
 # slug, nom, icône, moteur, mode, premium, description
 JEUX = [
@@ -38,16 +38,16 @@ def _lignes(texte):
     return [l.strip() for l in texte.strip().splitlines() if l.strip()]
 
 
-def faits():
+def faits(serie=serie1):
     """Liste de (thème, phrase à trou, bonne réponse, [3 mauvaises réponses])."""
     resultat = []
-    for theme, modele, lignes in TABLES:
+    for theme, modele, lignes in serie.TABLES:
         paires = [l.split('|') for l in _lignes(lignes)]
         for sujet, bonne in paires:
             autres = sorted({r for _, r in paires if r != bonne})
             fausses = random.Random(modele + sujet).sample(autres, 3)
             resultat.append((theme, modele.replace('{s}', sujet), bonne, fausses))
-    for theme, lignes in PHRASES.items():
+    for theme, lignes in serie.PHRASES.items():
         for ligne in _lignes(lignes):
             phrase, bonne, *fausses = ligne.split('|')
             resultat.append((theme, phrase, bonne, fausses))
@@ -80,18 +80,25 @@ def _vrai_faux(liste):
     return sortie
 
 
-def questions():
-    """{slug du jeu: [questions]}. Seul et à deux n'ont aucune question en commun."""
-    tous = faits()
+def _moities(serie):
+    """600 faits coupés en deux moitiés sans rien en commun, dans un ordre mélangé mais stable."""
+    tous = faits(serie)
     pairs, impairs = tous[0::2][:300], tous[1::2][:300]
-    # Mélange stable pour que vrai/faux ne suive pas l'ordre des tables
+    # Pour que vrai/faux ne suive pas l'ordre des tables
     random.Random('pairs').shuffle(pairs)
     random.Random('impairs').shuffle(impairs)
+    return pairs, impairs
+
+
+def questions():
+    """{slug du jeu: [questions]}. Seul et à deux n'ont aucune question en commun."""
+    # Chaque série est préparée à part : en ajouter une ne change pas les questions déjà installées
+    (pairs, impairs), (pairs2, impairs2) = _moities(serie1), _moities(serie2)
     return {
-        'quiz-solo': _quiz(pairs),
-        'quiz-duo': _quiz(impairs),
-        'vrai-ou-faux-solo': _vrai_faux(impairs),
-        'vrai-ou-faux-duo': _vrai_faux(pairs),
+        'quiz-solo': _quiz(pairs + pairs2),
+        'quiz-duo': _quiz(impairs + impairs2),
+        'vrai-ou-faux-solo': _vrai_faux(impairs + impairs2),
+        'vrai-ou-faux-duo': _vrai_faux(pairs + pairs2),
         'action-verite-duo': [
             {'texte': t, 'options': [], 'type_question': genre}
             for genre, bloc in (('action', ACTIONS), ('verite', VERITES)) for t in _lignes(bloc)

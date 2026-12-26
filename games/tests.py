@@ -21,10 +21,12 @@ def items(n=10, bonne=0):
 class ContenuTests(TestCase):
     def test_nombre_et_validite(self):
         q = contenu.questions()
-        for slug in ('quiz-solo', 'quiz-duo', 'vrai-ou-faux-solo', 'vrai-ou-faux-duo',
-                     'action-verite-duo', 'tu-preferes-duo'):
-            self.assertEqual(len(q[slug]), 300, slug)
-            self.assertEqual(len({contenu.cle(x) for x in q[slug]}), 300, slug)
+        for slug, n in (('quiz-solo', 600), ('quiz-duo', 600), ('vrai-ou-faux-solo', 600),
+                        ('vrai-ou-faux-duo', 600), ('action-verite-duo', 300), ('tu-preferes-duo', 300)):
+            self.assertEqual(len(q[slug]), n, slug)
+            self.assertEqual(len({contenu.cle(x) for x in q[slug]}), n, slug)
+            if n == 600:
+                self.assertEqual(len({x['explication'] for x in q[slug]}), n, slug)
         for x in q['quiz-solo'] + q['quiz-duo']:
             self.assertEqual(len(set(x['options'])), 4, x)
             self.assertIn(x['bonne_reponse'], x['options'])
@@ -352,12 +354,12 @@ class PartiesTests(TestCase):
     @override_settings(PARTIES_GRATUITES_JOUR=99)
     def test_pas_de_repetition(self):
         vues = []
-        for _ in range(30):
+        for _ in range(60):
             p = services.lancer(self.d, self.abonne, '', self.jeu('quiz-duo').id)
             p = services.repondre(self.d, self.membre, '', p.id, True)
             vues += p.donnees['question_ids']
             services.quitter(self.d, self.membre, '', p.id)
-        self.assertEqual(len(set(vues)), 300)
+        self.assertEqual(len(set(vues)), 600)
         p = services.lancer(self.d, self.abonne, '', self.jeu('quiz-duo').id)
         p = services.repondre(self.d, self.membre, '', p.id, True)
         self.assertEqual(set(p.donnees['question_ids']), set(vues[:10]))
