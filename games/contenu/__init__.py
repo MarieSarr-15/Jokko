@@ -15,6 +15,8 @@ JEUX = [
      '3 réponses, 5 secondes. Le plus rapide marque un point de plus.'),
     ('morpion', 'Morpion', '⭕', 'morpion', 'duo', False, 2,
      '64 cases, 3 secondes par tour : trouve plus de ✕ que l’autre.'),
+    ('pierre-feuille-ciseaux', 'Pierre, feuille, ciseaux', '✊', 'pfc', 'duo', False, 2,
+     'Trouve les 3 parmi plein d’emojis, avant l’autre, en 5 secondes.'),
     ('action-verite-duo', 'Action ou vérité', '🔥', 'aov', 'duo', False, 2,
      'Chacun son tour : relève le défi ou réponds franchement.'),
     ('tu-preferes-duo', 'Tu préfères ?', '🤔', 'preferes', 'duo', False, 2,

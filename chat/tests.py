@@ -90,6 +90,10 @@ class TempsReelTests(TransactionTestCase):
             self.assertTrue((await lire(a, 'jeu'))['vue']['lanceur'])
             await b.send_json_to({'action': 'repondre_jeu', 'partie_id': vue['id'], 'accepter': True})
             va, vb = (await lire(a, 'jeu'))['vue'], (await lire(b, 'jeu'))['vue']
+            self.assertEqual({va['etat']['phase'], vb['etat']['phase']}, {'annonce'})
+            for c in (a, b):  # tous les deux ont lu l'annonce
+                await c.send_json_to({'action': 'coup', 'partie_id': vue['id'], 'coup': {'type': 'pret'}})
+                va, vb = (await lire(a, 'jeu'))['vue'], (await lire(b, 'jeu'))['vue']
             self.assertNotEqual(va['etat']['mon_tour'], vb['etat']['mon_tour'])
             c = a if va['etat']['mon_tour'] else b
             await c.send_json_to({'action': 'coup', 'partie_id': vue['id'], 'coup': {'case': 7}})

@@ -7,7 +7,7 @@ uniquement ce qu'il a le droit de voir : jamais la bonne réponse avant l'heure.
 import random
 import time
 
-from . import morpion, mots_meles
+from . import annonces, morpion, mots_meles, pierre_feuille
 
 A_QUESTIONS = ('quiz', 'vf', 'calcul', 'preferes', 'compat')
 DUREES = {'quiz': 15, 'vf': 15, 'calcul': 5}
@@ -68,6 +68,8 @@ def nouvelle(moteur, joueurs, items=None, niveau=None, premier='1'):
         d.update(items=items, index=0, debut=time.time(), rep={}, temps={}, communs=0)
     elif moteur == 'morpion':
         d.update(morpion.commencer(premier, time.time()))
+    elif moteur == 'pfc':
+        d.update(pierre_feuille.commencer(time.time()))
     elif moteur == 'mots':
         d.update(mots_meles.commencer(niveau))
     elif moteur == 'aov':
@@ -91,10 +93,14 @@ def jouer(d, role, coup, maintenant=None):
     if d['phase'] == 'fini' or role not in d['joueurs'] or not isinstance(coup, dict):
         return False
     t = maintenant if maintenant is not None else time.time()
+    if d.get('annonce'):
+        return annonces.jouer(d, role, coup, t)
     if d['moteur'] in A_QUESTIONS:
         return _jouer_question(d, role, coup, t)
     if d['moteur'] == 'morpion':
         return morpion.jouer(d, role, coup, _entier(coup.get('case'), len(d['dessous'])), t)
+    if d['moteur'] == 'pfc':
+        return pierre_feuille.jouer(d, role, coup, _entier(coup.get('case'), pierre_feuille.CASES), t)
     if d['moteur'] == 'mots':
         return mots_meles.jouer(d, coup, _entier, t)
     return {'aov': _jouer_aov, 'memory': _jouer_memory}[d['moteur']](d, role, coup)
@@ -196,6 +202,8 @@ def _jouer_memory(d, role, coup):
 
 def vue(d, role, maintenant=None):
     t = maintenant if maintenant is not None else time.time()
+    if d.get('annonce'):
+        return annonces.vue(d, role)
     adv, phase, moteur = autre(role), d['phase'], d['moteur']
     solo = len(d['joueurs']) == 1
     v = {'moteur': moteur, 'phase': phase, 'solo': solo,
@@ -217,6 +225,8 @@ def vue(d, role, maintenant=None):
                      pause=PAUSE_CORRECTION)
     elif moteur == 'morpion':
         v.update(morpion.vue(d, role, t))
+    elif moteur == 'pfc':
+        v.update(pierre_feuille.vue(d, role, t))
     elif moteur == 'mots':
         v.update(mots_meles.vue(d))
     elif moteur == 'aov':

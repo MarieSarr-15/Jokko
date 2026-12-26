@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import moteur
+from . import annonces, moteur
 from .models import Jeu, Partie, PartieSolo, QuestionJeu
 
 NB_QUESTIONS = 10
@@ -105,6 +105,7 @@ def _donnees(jeu, joueurs, parties, niveau=None):
         items, ids = [_item(q) for q in tirage], [q.id for q in tirage]
     d = moteur.nouvelle(jeu.moteur, joueurs, items, niveau, random.choice(joueurs))
     d['question_ids'] = ids
+    annonces.poser(d)
     return d
 
 

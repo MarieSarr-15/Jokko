@@ -13,6 +13,7 @@ class Jeu(models.Model):
         ('vf', 'Vrai ou faux'),
         ('calcul', 'Calcul rapide'),
         ('morpion', 'Morpion'),
+        ('pfc', 'Pierre, feuille, ciseaux'),
         ('aov', 'Action ou vérité'),
         ('preferes', 'Tu préfères'),
         ('compat', 'Compatibilité'),

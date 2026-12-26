@@ -10,7 +10,7 @@ from accounts.models import Utilisateur
 from chat.models import Discussion
 from subscriptions.models import Abonnement
 
-from . import contenu, mots_meles, moteur, services
+from . import annonces, contenu, mots_meles, moteur, pierre_feuille, services
 from .models import Jeu, Partie, PartieSolo, QuestionJeu
 
 
@@ -107,6 +107,87 @@ class MoteurTests(TestCase):
             self.assertTrue(moteur.jouer(d, '2', {'case': i}, d['debut'] + 1))
         self.assertEqual((d['phase'], d['score']), ('fini', {'1': 0, '2': 16}))
 
+    def test_pierre_feuille_partie(self):
+        self.assertEqual(len(set(pierre_feuille.LEURRES)), len(pierre_feuille.LEURRES))
+        d = moteur.nouvelle('pfc', ['1', '2'])
+
+        def toucher(role, signe, delai=1):
+            return moteur.jouer(d, role, {'type': 'toucher', 'numero': d['numero'], 'case': d['grille'].index(signe)}, d['debut'] + delai)
+
+        def temps(delai, numero=None):
+            return moteur.jouer(d, '1', {'type': 'temps', 'numero': numero or d['numero']}, d['debut'] + delai)
+
+        v = moteur.vue(d, '1', d['debut'])
+        self.assertEqual((len(v['grille']), len(set(v['grille'])), v['restant']), (30, 30, 5))
+        faux = next(x for x in d['grille'] if x not in pierre_feuille.CIBLES)
+        self.assertTrue(toucher('1', faux))                   # une erreur ne bloque pas
+        self.assertFalse(toucher('1', faux))
+        self.assertTrue(toucher('2', 'pierre'))
+        for signe in pierre_feuille.CIBLES:
+            self.assertEqual(d['phase'], 'choix')
+            self.assertTrue(toucher('1', signe))
+        self.assertEqual((d['phase'], d['score']), ('resultat', {'1': 1, '2': 0}))   # les 3 en premier
+        v = moteur.vue(d, '2')
+        self.assertEqual((v['gagnant'], v['trouves'], v['autre_trouves']), ('autre', ['pierre'], 3))
+        self.assertFalse(temps(1))                            # le résultat reste affiché
+        avant = d['grille']
+        self.assertTrue(temps(3))
+        self.assertNotEqual(avant, d['grille'])
+        self.assertFalse(temps(9, numero=1))                  # message en retard
+        toucher('1', 'pierre')
+        toucher('2', 'feuille')
+        self.assertFalse(toucher('1', 'ciseaux', 7))          # trop tard
+        self.assertFalse(temps(4))
+        self.assertTrue(temps(5))                             # autant chacun : égalité
+        self.assertEqual((d['gagnant'], d['score']), (None, {'1': 1, '2': 0}))
+        temps(3)
+        toucher('2', 'feuille')
+        temps(5)                                              # personne n'a les 3 : celui qui en a le plus
+        self.assertEqual(d['score'], {'1': 1, '2': 1})
+        while d['score']['1'] < 5:
+            temps(3)
+            for signe in pierre_feuille.CIBLES:
+                toucher('1', signe)
+        self.assertEqual(d['phase'], 'resultat')
+        temps(3)
+        self.assertEqual([moteur.vue(d, r)['resultat'] for r in '12'], ['gagne', 'perdu'])
+
+    def test_pierre_feuille_s_arrete_sans_joueurs(self):
+        d = moteur.nouvelle('pfc', ['1', '2'])
+        for _ in range(6):
+            self.assertTrue(moteur.jouer(d, '1', {'type': 'temps', 'numero': d['numero']}, d['debut'] + 9))
+        self.assertEqual((d['phase'], moteur.vue(d, '1')['resultat']), ('fini', 'egalite'))
+
+    def test_annonce_avant_chaque_jeu(self):
+        for _, nom, _, m, mode, *_ in contenu.JEUX:
+            self.assertEqual(len((annonces.DUO if mode == 'duo' else annonces.SOLO)[m]), 3, nom)
+        d = moteur.nouvelle('quiz', ['1', '2'], items())
+        annonces.poser(d)
+        v = moteur.vue(d, '1', 1004)
+        self.assertEqual((v['phase'], v['pret']), ('annonce', False))
+        self.assertNotIn('texte', v)
+        self.assertFalse(moteur.jouer(d, '1', {'type': 'repondre', 'index': 0, 'choix': 0}, 1004))
+        self.assertTrue(moteur.jouer(d, '1', {'type': 'pret'}, 1004))
+        self.assertFalse(moteur.jouer(d, '1', {'type': 'pret'}, 1005))
+        self.assertEqual([moteur.vue(d, r, 1005)[c] for r, c in (('1', 'pret'), ('1', 'autre_pret'), ('2', 'autre_pret'))],
+                         [True, False, True])
+        self.assertTrue(moteur.jouer(d, '2', {'type': 'pret'}, 1006))
+        v = moteur.vue(d, '1', 1006)
+        self.assertEqual((v['phase'], v['restant']), ('question', 15))   # le chrono part maintenant
+        d = moteur.nouvelle('morpion', ['1', '2'])
+        annonces.poser(d)
+        moteur.jouer(d, '1', {'type': 'pret'}, 1001)
+        for coup in ({'type': 'commencer'}, {'type': 'temps', 'numero': 0}, {'type': 'pret'}, {'case': 3}):
+            self.assertFalse(moteur.jouer(d, '1', coup, 9000))   # jamais sans le clic de l'autre
+        self.assertEqual(moteur.vue(d, '1')['phase'], 'annonce')
+        self.assertTrue(moteur.jouer(d, '2', {'type': 'pret'}, 1010))
+        self.assertEqual((d['debut'], d['debut_tour']), (1010, 1010))
+        d = moteur.nouvelle('mots', ['1'], niveau='moyen')
+        annonces.poser(d)
+        self.assertEqual(moteur.vue(d, '1')['niveau'], 'moyen')
+        self.assertTrue(moteur.jouer(d, '1', {'type': 'pret'}, 2000))
+        self.assertEqual(d['debut'], 2000)
+
     def test_action_verite_reponse_ecrite(self):
         d = moteur.nouvelle('aov', ['1', '2'], {'action': ['A'] * 10, 'verite': ['V'] * 10}, premier='1')
         moteur.jouer(d, '1', {'type': 'choisir', 'valeur': 'verite'})
@@ -157,7 +238,7 @@ class MoteurTests(TestCase):
         moteur.vue(d, '1')
 
     def test_coups_invalides(self):
-        for nom, contenu_ in (('quiz', items(1)), ('morpion', None),
+        for nom, contenu_ in (('quiz', items(1)), ('morpion', None), ('pfc', None),
                               ('aov', {'action': ['A'] * 10, 'verite': ['V'] * 10})):
             d = moteur.nouvelle(nom, ['1', '2'], contenu_)
             for coup in (None, [], 'x', {}, {'case': 99}, {'case': '1'}, {'case': True},
@@ -251,6 +332,8 @@ class PartiesTests(TestCase):
             self.assertRedirects(r, reverse('games:partie_solo', args=[p.id]))
             self.assertRedirects(self.client.post(url), r.url)  # reprend la même partie
             coup = reverse('games:coup_solo', args=[p.id])
+            v = self.client.post(coup, json.dumps({'type': 'pret'}), content_type='application/json').json()
+            self.assertEqual(v['etat']['phase'], 'question')
             for i in range(10):
                 bonne = p.donnees['items'][i]['bonne']
                 v = self.client.post(coup, json.dumps({'type': 'repondre', 'index': i, 'choix': bonne}),
@@ -291,6 +374,7 @@ class PartiesTests(TestCase):
         for niveau, paires in moteur.NIVEAUX.items():
             p = services.commencer_solo(self.jeu('memory'), self.abonne, '', niveau)
             self.assertEqual(len(p.donnees['cartes']), paires * 2)
+            services.jouer_solo(p.id, self.abonne, '', {'type': 'pret'})
             services.jouer_solo(p.id, self.abonne, '', {'type': 'fini', 'coups': paires + 3})
             p.refresh_from_db()
             self.assertEqual(p.statut, 'terminee')

@@ -123,6 +123,60 @@ window.JokkooJeux = (function () {
       minuteurs.push(setInterval(maj, 100));
     }
 
+    // --- Annonce avant chaque jeu ---
+    function annonce(v) {
+      const info = v.pret ? 'C’est bon ! Le jeu commence dès que l’inconnu a cliqué aussi…' : v.autre_pret ? 'L’inconnu est prêt ✅ Il n’attend que toi !' : '';
+      return `<p class="jeu-question text-center">📢 Comment on joue ?</p>
+        <ol class="jeu-regles">${v.regles.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
+        <div class="jeu-actions">${v.pret ? '' : bouton('J’ai compris, on joue !', { type: 'pret' }, 'btn btn-jk')}</div>
+        ${info ? `<p class="jeu-info text-center" aria-live="polite">${info}</p>` : ''}`;
+    }
+
+    // Barre de temps, puis coup envoyé quand elle est vide
+    function decompte(v, coup, urgent = 0) {
+      const fin = Date.now() + v.restant * 1000, barre = el.querySelector('.jeu-chrono span');
+      let prochain = fin + 200;
+      const maj = () => {
+        const reste = Math.max(0, fin - Date.now());
+        if (barre) {
+          barre.style.width = `${(reste / (v.duree * 1000)) * 100}%`;
+          barre.classList.toggle('urgent', reste < urgent);
+        }
+        // Répété tant que le serveur n'a pas répondu (réseau instable)
+        if (Date.now() >= prochain) { prochain = Date.now() + 1500; envoyer(coup); }
+      };
+      maj();
+      minuteurs.push(setInterval(maj, 100));
+    }
+
+    // --- Pierre, feuille, ciseaux ---
+    // La pierre est dessinée : beaucoup de téléphones n'ont pas cet emoji
+    const PIERRE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 31 12 16l12-8 13 5 6 13-4 11-15 4-14-2z" fill="#98a2b3"/><path d="m12 16 12-8 13 5-9 7z" fill="#c9d0db"/><path d="m28 20 9-7 6 13-4 11-9-5z" fill="#747e90"/></svg>';
+    const CIBLES = { pierre: ['Pierre', PIERRE], feuille: ['Feuille', '📄'], ciseaux: ['Ciseaux', '✂️'] };
+
+    function pierreFeuille(v) {
+      const cherche = `<ul class="pfc-cibles">${Object.entries(CIBLES).map(([c, [nom, image]]) => `<li data-cible="${c}"><b aria-hidden="true">${image}</b>${nom}</li>`).join('')}</ul>`;
+      const choix = v.phase === 'choix';
+      const cases = v.grille.map((c, i) => `<button type="button" class="pfc-case" data-c="${i}" ${choix ? '' : 'disabled'} aria-label="${CIBLES[c] ? CIBLES[c][0] : c}"
+        data-coup="${esc(JSON.stringify({ type: 'toucher', numero: v.numero, case: i }))}">${CIBLES[c] ? CIBLES[c][1] : c}</button>`).join('');
+      const titre = choix ? 'Trouve vite les 3 !' : { moi: 'Tu gagnes le point ! 🎉', autre: 'Point pour l’inconnu' }[v.gagnant] || 'Égalité !';
+      return `${choix ? '<div class="jeu-chrono"><span></span></div>' : ''}<p class="jeu-question text-center mb-1" aria-live="polite">${titre}</p>${cherche}
+        <div class="pfc-grille" data-numero="${v.numero}">${cases}</div><p class="jeu-info text-center" id="pfcInfo"></p>`;
+    }
+
+    // Seules les couleurs changent : la grille n'est jamais redessinée pendant qu'on touche
+    function marquerPfc(v) {
+      el.querySelectorAll('.pfc-case').forEach((b, i) => {
+        const cible = !!CIBLES[v.grille[i]], touche = v.touches.includes(i);
+        b.classList.toggle('juste', cible && touche);
+        b.classList.toggle('faux', !cible && touche);
+        b.classList.toggle('manque', cible && !touche && v.phase === 'resultat');
+        if (touche) b.disabled = true;
+      });
+      el.querySelectorAll('[data-cible]').forEach((c) => c.classList.toggle('trouve', v.trouves.includes(c.dataset.cible)));
+      el.querySelector('#pfcInfo').textContent = `Toi ${v.trouves.length}/3 · Inconnu ${v.autre_trouves}/3`;
+    }
+
     // La case ratée se referme : c'est à chacun de s'en souvenir
     function refermer() {
       const c = el.querySelector('.morpion-case.apercu');
@@ -285,16 +339,19 @@ window.JokkooJeux = (function () {
       signature = nouvelle;
       // Un mot trouvé ne doit pas couper le glissé en cours
       if (v.moteur === 'mots' && v.phase === 'jeu' && el.querySelector('.mots')) { marquerMots(v); return; }
+      if (v.moteur === 'pfc' && v.phase === 'choix' && el.querySelector(`.pfc-grille[data-numero="${v.numero}"]`)) { marquerPfc(v); return; }
       arreter();
-      const score = !v.solo && ['quiz', 'vf', 'calcul', 'aov', 'morpion'].includes(v.moteur) && v.phase !== 'fini'
+      const score = !v.solo && ['quiz', 'vf', 'calcul', 'aov', 'morpion', 'pfc'].includes(v.moteur) && !['fini', 'annonce'].includes(v.phase)
         ? `<span>Toi ${v.score.moi} – ${v.score.autre} Inconnu</span>` : '';
       const avance = v.total && v.phase !== 'fini' ? `<span>${v.index + 1}/${v.total}</span>`
-        : v.moteur === 'morpion' && v.phase !== 'fini' ? '<strong id="morpionTemps"></strong>' : '';
+        : v.moteur === 'morpion' && v.phase === 'jeu' ? '<strong id="morpionTemps"></strong>' : '';
       el.innerHTML = `<div class="jeu-entete"><strong>${esc(vue.jeu.icone)} ${esc(vue.jeu.nom)}</strong>
         <span class="jeu-suivi">${score}${avance}</span></div><div class="jeu-corps"></div>`;
       const corps = el.querySelector('.jeu-corps');
-      if (v.phase === 'fini') { corps.innerHTML = fin(vue, v); if (v.moteur === 'mots') marquerMots(v); }
+      if (v.phase === 'annonce') { corps.innerHTML = annonce(v); }
+      else if (v.phase === 'fini') { corps.innerHTML = fin(vue, v); if (v.moteur === 'mots') marquerMots(v); }
       else if (v.moteur === 'morpion') { corps.innerHTML = morpion(v); refermer(); minuteursMorpion(v); }
+      else if (v.moteur === 'pfc') { corps.innerHTML = pierreFeuille(v); marquerPfc(v); decompte(v, { type: 'temps', numero: v.numero }, 1500); }
       else if (v.moteur === 'mots') mots(v);
       else if (v.moteur === 'aov') corps.innerHTML = actionVerite(v);
       else if (v.moteur === 'memory') memory(v);
