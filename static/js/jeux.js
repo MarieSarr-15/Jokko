@@ -128,7 +128,7 @@ window.JokkooJeux = (function () {
       const info = v.pret ? 'C’est bon ! Le jeu commence dès que l’inconnu a cliqué aussi…' : v.autre_pret ? 'L’inconnu est prêt ✅ Il n’attend que toi !' : '';
       return `<p class="jeu-question text-center">📢 Comment on joue ?</p>
         <ol class="jeu-regles">${v.regles.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
-        <div class="jeu-actions">${v.pret ? '' : bouton('J’ai compris, on joue !', { type: 'pret' }, 'btn btn-jk')}</div>
+        <div class="jeu-actions">${v.pret ? '' : bouton(v.solo ? 'J’ai compris' : 'J’ai compris, on joue !', { type: 'pret' }, 'btn btn-jk')}</div>
         ${info ? `<p class="jeu-info text-center" aria-live="polite">${info}</p>` : ''}`;
     }
 
