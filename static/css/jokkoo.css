@@ -926,5 +926,17 @@ footer.jk-footer {
 
 /* Suggestions : la case s'ouvre au clic */
 .suggestion { text-align: center; }
-.suggestion summary { list-style: none; }
+.suggestion summary {
+  display: inline-flex; align-items: center; gap: 0.8rem; list-style: none; cursor: pointer; user-select: none;
+  padding: 0.6rem 1.3rem 0.6rem 0.65rem; border-radius: 999px;
+  border: 1.5px solid rgba(123,77,255,0.75); background: rgba(18,37,72,0.85); color: #fff;
+  font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1.2rem;
+  box-shadow: 0 8px 26px rgba(60,40,200,0.35);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.suggestion summary:hover, .suggestion summary:focus-visible { transform: translateY(-2px); border-color: var(--jk-magenta); box-shadow: 0 12px 32px rgba(123,77,255,0.5); }
+.suggestion-icone { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--jk-grad); }
+.suggestion-icone svg { width: 24px; height: 24px; }
+.suggestion-fleche { width: 20px; height: 20px; opacity: 0.8; transition: transform 0.2s ease; }
+.suggestion[open] .suggestion-fleche { transform: rotate(180deg); }
 .suggestion summary::-webkit-details-marker { display: none; }

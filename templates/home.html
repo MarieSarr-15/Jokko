@@ -64,7 +64,11 @@
 {% endif %}
 <section class="container accueil-premium" id="suggestion">
   <details class="suggestion">
-  <summary class="btn btn-jk-ghost">💡 Suggestions</summary>
+  <summary>
+    <span class="suggestion-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4.2 12.6c.7.6 1.2 1.3 1.2 2.2v.2h6v-.2c0-.9.5-1.6 1.2-2.2A7 7 0 0 0 12 2zM9 18.5h6V20H9zM10 21.2h4a2 2 0 0 1-4 0z" fill="currentColor"/></svg></span>
+    Suggestions
+    <svg class="suggestion-fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </summary>
   <form class="jk-panel mx-auto mt-3" method="post" action="{% url 'moderation:suggerer' %}">
     {% csrf_token %}
     <p class="text-center text-muted">Une idée, un problème, quelque chose à changer ? Dis-le-nous. C’est anonyme.</p>
