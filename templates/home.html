@@ -63,13 +63,15 @@
 </section>
 {% endif %}
 <section class="container accueil-premium" id="suggestion">
-  <form class="jk-panel mx-auto" method="post" action="{% url 'moderation:suggerer' %}">
+  <details class="suggestion">
+  <summary class="btn btn-jk-ghost">💡 Suggestions</summary>
+  <form class="jk-panel mx-auto mt-3" method="post" action="{% url 'moderation:suggerer' %}">
     {% csrf_token %}
-    <h2 class="text-center">💡 Une suggestion ?</h2>
     <p class="text-center text-muted">Une idée, un problème, quelque chose à changer ? Dis-le-nous. C’est anonyme.</p>
     <textarea class="form-control mb-3" name="contenu" rows="3" maxlength="500" required aria-label="Ta suggestion" placeholder="Écris ici…"></textarea>
     <button class="btn btn-jk w-100">Envoyer</button>
   </form>
+  </details>
 </section>
 {% endblock %}
 {% block extra_js %}

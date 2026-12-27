@@ -923,3 +923,8 @@ footer.jk-footer {
 /* Message écrit pendant une coupure : il part au retour du réseau */
 .bubble.en-route { opacity: 0.55; }
 .bubble.en-route::after { content: ' 🕓'; font-size: 0.8em; }
+
+/* Suggestions : la case s'ouvre au clic */
+.suggestion { text-align: center; }
+.suggestion summary { list-style: none; }
+.suggestion summary::-webkit-details-marker { display: none; }
