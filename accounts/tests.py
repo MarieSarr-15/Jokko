@@ -98,7 +98,7 @@ class PresenceTests(TestCase):
             self.signal(c, lieu)
             self.signal(c, lieu)                                   # la même personne compte une fois
         self.assertEqual(presence.compter(), {
-            'total': 3, 'membres': 0, 'inconnus': 3, 'discussion': 1, 'recherche': 0, 'jeu': 1})
+            'total': 3, 'membres': 0, 'inconnus': 3, 'discussion': 1, 'recherche': 0, 'jeu': 1, 'salon': 0})
         inconnus[0].force_login(Utilisateur.objects.create_user('m', pseudonyme='M1'))
         self.signal(inconnus[0], 'recherche')                      # il se connecte : toujours une personne
         v = presence.compter()

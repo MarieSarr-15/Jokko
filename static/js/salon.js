@@ -1,0 +1,111 @@
+/* Jokkoo — salon de discussion à plusieurs */
+(function () {
+  const cfg = window.JOKKOO_SALON;
+  const $ = (id) => document.getElementById(id);
+  const liste = $('salonMessages'), input = $('salonInput'), avisEl = $('salonAvis'), monde = $('salonMonde');
+  const CLE = `brouillon-${cfg.code}`;
+  let fil = null, enAttente = null;
+
+  function el(balise, classe, texte) {
+    const e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+
+  function ajouter(m) {
+    if (liste.querySelector(`[data-id="${m.id}"]`)) return; // déjà là après une reconnexion
+    // On ne fait pas descendre quelqu'un qui relit plus haut
+    const enBas = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 120;
+    const bulle = el('div', `bubble ${m.moi ? 'me' : 'them'}`);
+    bulle.dataset.id = m.id;
+    const tete = el('div', 'salon-tete');
+    tete.appendChild(el('strong', '', m.moi ? `Toi · Inconnu ${m.numero}` : `Inconnu ${m.numero}`));
+    tete.appendChild(el('small', '', m.heure));
+    if (!m.moi) {
+      const b = el('button', 'salon-signaler', '🚩');
+      b.type = 'button';
+      b.dataset.signaler = m.id;
+      b.title = 'Signaler ce message';
+      b.setAttribute('aria-label', `Signaler le message de Inconnu ${m.numero}`);
+      tete.appendChild(b);
+    }
+    bulle.append(tete, el('div', '', m.contenu));
+    liste.querySelector('.salon-vide')?.remove();
+    liste.appendChild(bulle);
+    if (enBas || m.moi) liste.scrollTop = liste.scrollHeight;
+  }
+
+  function avis(texte, lien) {
+    avisEl.replaceChildren(el('span', '', texte));
+    if (lien === 'premium') {
+      const a = el('a', 'btn btn-jk btn-sm', 'S’abonner');
+      a.href = '/premium/';
+      avisEl.appendChild(a);
+    } else if (lien === 'connexion') {
+      const b = el('button', 'btn btn-jk btn-sm', 'Se connecter');
+      b.type = 'button';
+      b.addEventListener('click', demanderCompte);
+      avisEl.appendChild(b);
+    }
+    avisEl.classList.toggle('d-none', !texte);
+  }
+
+  function compteur(n) {
+    if (!cfg.connecte) avis('Tu peux lire. Pour écrire, connecte-toi : c’est gratuit.', 'connexion');
+    else if (n === null) avis('');
+    else if (n === 0) avis('Tu as écrit tous tes messages du jour. Reviens demain, ou abonne-toi pour écrire sans limite.', 'premium');
+    else avis(`Il te reste ${n} message${n > 1 ? 's' : ''} aujourd’hui.`);
+  }
+
+  function demanderCompte() {
+    sessionStorage.setItem(CLE, input.value); // le texte revient après la connexion
+    window.JokkooCompte.ouvrir({ apres: () => location.reload() });
+  }
+
+  const RECEVOIR = {
+    historique(d) {
+      // Parti juste avant une coupure : on ne le laisse pas dans la case
+      if (enAttente && d.messages.some((m) => m.moi && m.contenu === enAttente && !liste.querySelector(`[data-id="${m.id}"]`))) input.value = '';
+      enAttente = null;
+      d.messages.forEach(ajouter);
+      if (!liste.querySelector('.bubble')) liste.appendChild(el('div', 'bubble system salon-vide', 'C’est calme ici. Lance la discussion !'));
+      compteur(d.restants);
+    },
+    message(d) { ajouter(d.message); },
+    restants(d) {
+      // Le message est bien parti : on vide la case, sauf si la suite est déjà en train d'être écrite
+      if (input.value.trim() === enAttente) input.value = '';
+      enAttente = null;
+      compteur(d.restants);
+    },
+    compte(d) { monde.textContent = `${d.nombre} personne${d.nombre > 1 ? 's' : ''} en ce moment`; },
+    efface(d) { liste.querySelector(`[data-id="${d.id}"]`)?.remove(); },
+    info(d) { avis(d.message); },
+    refus(d) { enAttente = null; avis(d.message, d.premium ? 'premium' : d.connexion ? 'connexion' : ''); },
+  };
+
+  $('salonForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const contenu = input.value.trim();
+    if (!contenu || enAttente) return;
+    if (!cfg.connecte) { demanderCompte(); return; }
+    if (!fil.envoyer({ action: 'message', contenu })) { avis('Reconnexion en cours. Réessaie dans un instant.'); return; }
+    enAttente = contenu;
+  });
+
+  liste.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-signaler]');
+    if (!b) return;
+    if (!cfg.connecte) { demanderCompte(); return; }
+    if (window.confirm('Signaler ce message ?')) b.disabled = fil.envoyer({ action: 'signaler', id: Number(b.dataset.signaler) });
+  });
+
+  input.value = sessionStorage.getItem(CLE) || '';
+  sessionStorage.removeItem(CLE);
+  fil = window.JokkooFil({
+    adresse: () => `/ws/salon/${cfg.code}/`,
+    recevoir: (d) => RECEVOIR[d.type]?.(d),
+    statut: (ok) => { if (!ok) monde.textContent = 'Reconnexion…'; },
+  });
+})();

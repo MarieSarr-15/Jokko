@@ -10,11 +10,12 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'jokkoo_project.settings')
 
 django_asgi_app = get_asgi_application()
 
-from chat.routing import websocket_urlpatterns  # noqa: E402
+from chat.routing import websocket_urlpatterns as chat_ws  # noqa: E402
+from salons.routing import websocket_urlpatterns as salons_ws  # noqa: E402
 
 application = ProtocolTypeRouter({
     'http': django_asgi_app,
     'websocket': AllowedHostsOriginValidator(
-        AuthMiddlewareStack(URLRouter(websocket_urlpatterns))
+        AuthMiddlewareStack(URLRouter(chat_ws + salons_ws))
     ),
 })

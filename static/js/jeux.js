@@ -133,7 +133,7 @@ window.JokkooJeux = (function () {
     }
 
     // Barre de temps, puis coup envoyé quand elle est vide
-    function decompte(v, coup, urgent = 0) {
+    function decompte(v, coup, urgent = 0, texte = null) {
       const fin = Date.now() + v.restant * 1000, barre = el.querySelector('.jeu-chrono span');
       let prochain = fin + 200;
       const maj = () => {
@@ -141,6 +141,10 @@ window.JokkooJeux = (function () {
         if (barre) {
           barre.style.width = `${(reste / (v.duree * 1000)) * 100}%`;
           barre.classList.toggle('urgent', reste < urgent);
+        }
+        if (texte) {
+          const s = Math.ceil(reste / 1000);
+          texte.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         }
         // Répété tant que le serveur n'a pas répondu (réseau instable)
         if (Date.now() >= prochain) { prochain = Date.now() + 1500; envoyer(coup); }
@@ -276,12 +280,14 @@ window.JokkooJeux = (function () {
       return tete + attente('L’autre écrit sa réponse…');
     }
 
-    // Le Memory se joue dans le navigateur ; seul le nombre de coups est envoyé
+    // Le Memory se joue dans le navigateur ; seul le résultat est envoyé
     function memory(v) {
       el.querySelector('.jeu-corps').innerHTML =
-        `<p class="jeu-info" id="memInfo" aria-live="polite">0 coup</p><div class="memory memory-${esc(v.niveau)}">${v.cartes.map((c, i) =>
+        `${v.duree ? '<div class="jeu-chrono"><span></span></div>' : ''}<p class="jeu-info mem-info"><span id="memInfo">0 coup</span><strong id="memTemps"></strong></p><div class="memory memory-${esc(v.niveau)}">${v.cartes.map((c, i) =>
           `<button type="button" class="memory-carte" data-i="${i}" aria-label="Carte ${i + 1}, cachée"><span class="dos">J</span><span class="face">${c[0]}<small>${esc(c[1])}</small></span></button>`).join('')}</div>`;
       let ouvertes = [], coups = 0, trouvees = 0, bloque = false;
+      const bilan = { type: 'temps', coups: 0, trouvees: 0 }; // tenu à jour, envoyé si le temps est fini
+      if (v.duree) decompte(v, bilan, v.duree * 300, el.querySelector('#memTemps'));
       el.querySelector('.memory').addEventListener('click', (e) => {
         const carte = e.target.closest('.memory-carte');
         if (!carte || bloque || carte.classList.contains('ouverte')) return;
@@ -290,13 +296,20 @@ window.JokkooJeux = (function () {
         ouvertes.push(carte);
         if (ouvertes.length < 2) return;
         coups += 1;
+        bilan.coups = coups;
         el.querySelector('#memInfo').textContent = `${coups} coup${coups > 1 ? 's' : ''}`;
         const [a, b] = ouvertes;
         ouvertes = [];
         if (v.cartes[a.dataset.i][0] === v.cartes[b.dataset.i][0]) {
           a.classList.add('trouvee'); b.classList.add('trouvee');
           trouvees += 1;
-          if (trouvees === v.cartes.length / 2) setTimeout(() => envoyer({ type: 'fini', coups }), 700);
+          bilan.trouvees = trouvees;
+          if (trouvees === v.cartes.length / 2) {
+            arreter();
+            const gagner = () => envoyer({ type: 'fini', coups, trouvees });
+            setTimeout(gagner, 700);
+            minuteurs.push(setInterval(gagner, 3000)); // répété si le réseau a coupé
+          }
         } else {
           bloque = true;
           setTimeout(() => {
@@ -318,7 +331,11 @@ window.JokkooJeux = (function () {
       if (v.moteur === 'compat') { titre = `${v.pourcentage} %`; detail = `compatibles — ${v.communs} réponses en commun sur ${v.total}`; }
       else if (v.moteur === 'preferes') { titre = `${v.communs} choix en commun sur ${v.total}`; detail = v.communs >= 5 ? 'Vous vous ressemblez !' : 'Les opposés s’attirent !'; }
       else if (v.moteur === 'aov') { titre = 'Partie terminée !'; detail = `Défis réussis : toi ${v.score.moi}, l’autre ${v.score.autre}`; }
-      else if (v.moteur === 'memory') { titre = 'Bravo, tout est trouvé !'; detail = `${v.coups} coups pour ${v.cartes.length / 2} paires`; }
+      else if (v.moteur === 'memory') {
+        const paires = v.cartes.length / 2;
+        titre = v.gagne ? 'Bravo, tout est trouvé ! 🎉' : '⏰ Temps écoulé !';
+        detail = v.gagne ? `${v.coups} coups pour ${paires} paires` : `Tu as trouvé ${v.trouvees} paire${v.trouvees > 1 ? 's' : ''} sur ${paires}`;
+      }
       else if (v.moteur === 'mots') {
         const n = Object.keys(v.trouves).length;
         titre = n === v.mots.length ? 'Bravo, tout est trouvé !' : 'Partie abandonnée';

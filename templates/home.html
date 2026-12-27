@@ -40,6 +40,16 @@
       <strong>Découvrir les jeux</strong>
       <span>Individuels ou à deux</span>
     </a>
+    <a href="{% url 'salons:liste' %}" class="choix">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><circle cx="32" cy="22" r="10"/><path d="M14 54c0-11 8-18 18-18s18 7 18 18z"/><g opacity=".55"><circle cx="11" cy="27" r="7"/><circle cx="53" cy="27" r="7"/><path d="M0 50c0-8 5-13 12-13 2 0 4 .4 5.5 1.2C13 42 10.5 46 10 50zM64 50c0-8-5-13-12-13-2 0-4 .4-5.5 1.2C51 42 53.5 46 54 50z"/></g></g></svg>
+      <strong>Salons</strong>
+      <span>Discute à plusieurs, par thème</span>
+    </a>
+    <a href="{% url 'mystere:page' %}" class="choix">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14h48a6 6 0 0 1 6 6v1L32 39 2 21v-1a6 6 0 0 1 6-6z" fill="currentColor"/><path d="M2 27l30 18 30-18v19a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6z" fill="currentColor" opacity=".55"/></svg>
+      <strong>Message mystère</strong>
+      <span>Écris à un inconnu au hasard</span>
+    </a>
   </div>
 
   </div>
@@ -52,6 +62,15 @@
   </div>
 </section>
 {% endif %}
+<section class="container accueil-premium" id="suggestion">
+  <form class="jk-panel mx-auto" method="post" action="{% url 'moderation:suggerer' %}">
+    {% csrf_token %}
+    <h2 class="text-center">💡 Une suggestion ?</h2>
+    <p class="text-center text-muted">Une idée, un problème, quelque chose à changer ? Dis-le-nous. C’est anonyme.</p>
+    <textarea class="form-control mb-3" name="contenu" rows="3" maxlength="500" required aria-label="Ta suggestion" placeholder="Écris ici…"></textarea>
+    <button class="btn btn-jk w-100">Envoyer</button>
+  </form>
+</section>
 {% endblock %}
 {% block extra_js %}
 <script>

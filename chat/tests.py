@@ -1,4 +1,5 @@
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,9 +10,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Utilisateur
 from games.models import Jeu, Partie
+from subscriptions.models import Abonnement
 
 from .consumers import ChatConsumer
 from .models import Discussion, Message
@@ -104,5 +107,85 @@ class TempsReelTests(TransactionTestCase):
             self.assertEqual({va['etat']['dernier']['moi'], vb['etat']['dernier']['moi']}, {True, False})
             for c in (a, b):
                 await c.disconnect()
+
+        async_to_sync(scenario)()
+
+    def test_cadeaux_et_depart(self):
+        gratuit, abonne = (Utilisateur.objects.create_user(n, pseudonyme=n) for n in ('G1', 'A1'))
+        Abonnement.objects.create(utilisateur=abonne, est_actif=True, date_debut=timezone.now(), date_fin=timezone.now() + timedelta(days=9))
+        d = Discussion.objects.create(participant1_user=gratuit, participant2_user=abonne)
+
+        async def scenario():
+            a, b = (WebsocketCommunicator(ChatConsumer.as_asgi(), '/') for _ in range(2))
+            for c, user in ((a, gratuit), (b, abonne)):
+                c.scope.update(url_route={'kwargs': {'discussion_id': d.id}}, session={}, user=user)
+                self.assertTrue((await c.connect())[0])
+
+            async def lire(c, genre):
+                while True:
+                    m = await c.receive_json_from(timeout=5)
+                    if m['type'] == genre:
+                        return m
+
+            await a.send_json_to({'action': 'cadeau', 'cadeau': ['rose']})      # ignoré
+            await a.send_json_to({'action': 'cadeau', 'cadeau': 'diamant'})
+            self.assertIn('abonnés', (await lire(a, 'cadeau_refus'))['message'])
+            await a.send_json_to({'action': 'cadeau', 'cadeau': 'rose'})
+            self.assertEqual((await lire(b, 'message'))['cadeau'], {'emoji': '🌹', 'nom': 'une rose', 'surprise': False})
+            await lire(a, 'message')
+            await b.send_json_to({'action': 'cadeau', 'cadeau': 'surprise'})
+            pour_a, pour_b = await lire(a, 'message'), await lire(b, 'message')
+            self.assertTrue(pour_a['cadeau']['surprise'])
+            self.assertEqual(pour_a['cadeau'], pour_b['cadeau'])                # le même contenu pour les deux
+            for c in (a, b):
+                await c.disconnect()
+
+        async_to_sync(scenario)()
+        self.client.force_login(gratuit)
+        r = self.client.get(reverse('chat:salle', args=[d.id]))
+        self.assertContains(r, 'Tu as envoyé une rose')
+        self.assertContains(r, 'Tu as reçu un cadeau de Inconnu')
+        self.assertContains(r, 'departChoix')
+        self.assertNotContains(r, 'data-cadeau="diamant"')
+
+    def test_reconnexion(self):
+        a_user, b_user = (Utilisateur.objects.create_user(n, pseudonyme=n) for n in ('A2', 'B2'))
+        d = Discussion.objects.create(participant1_user=a_user, participant2_user=b_user)
+
+        def ouvrir(user, suite=''):
+            c = WebsocketCommunicator(ChatConsumer.as_asgi(), f'/{suite}')
+            c.scope.update(url_route={'kwargs': {'discussion_id': d.id}}, session={}, user=user)
+            return c
+
+        async def jusqu_a(c, genre):
+            recus = []
+            while not recus or recus[-1]['type'] != genre:
+                recus.append(await c.receive_json_from(timeout=5))
+            return recus
+
+        async def scenario():
+            a, b = ouvrir(a_user), ouvrir(b_user)
+            for c in (a, b):
+                self.assertTrue((await c.connect())[0])
+                await jusqu_a(c, 'pret')
+            await a.send_json_to({'action': 'ping'})
+            await jusqu_a(a, 'pong')
+            await a.send_json_to({'action': 'message', 'contenu': 'un', 'cle': 'k1'})
+            premier = (await jusqu_a(b, 'message'))[-1]
+            await b.disconnect()                                  # coupure
+            for contenu, cle in (('deux', 'k2'), ('deux', 'k2'), ('trois', 'k3')):
+                await a.send_json_to({'action': 'message', 'contenu': contenu, 'cle': cle})
+                await jusqu_a(a, 'message')
+            b = ouvrir(b_user, f'?depuis={premier["id"]}')
+            self.assertTrue((await b.connect())[0])
+            manques = [m['contenu'] for m in await jusqu_a(b, 'pret') if m['type'] == 'message']
+            self.assertEqual(manques, ['deux', 'trois'])          # ni perdu, ni en double
+            await b.disconnect()
+            await Discussion.objects.filter(pk=d.pk).aupdate(statut='terminee')
+            b = ouvrir(b_user, '?depuis=1')                       # parti pendant la coupure
+            self.assertTrue((await b.connect())[0])
+            self.assertEqual((await jusqu_a(b, 'systeme'))[-1]['event'], 'quitte')
+            self.assertFalse((await ouvrir(None).connect())[0])   # un étranger n'apprend rien
+            await a.disconnect()
 
         async_to_sync(scenario)()

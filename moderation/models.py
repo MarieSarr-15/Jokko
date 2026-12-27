@@ -33,6 +33,14 @@ class Signalement(models.Model):
         'chat.Discussion', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='signalements',
     )
+    message_salon = models.ForeignKey(
+        'salons.MessageSalon', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='signalements',
+    )
+    message_mystere = models.ForeignKey(
+        'mystere.MessageMystere', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='signalements',
+    )
     motif = models.CharField(max_length=40, choices=MOTIF_CHOICES, default='autre')
     description = models.TextField('Description', blank=True)
     statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='nouveau')
@@ -69,3 +77,21 @@ class Blocage(models.Model):
 
     def __str__(self):
         return f'Blocage #{self.pk}'
+
+
+class Suggestion(models.Model):
+    """Idée ou problème écrit sur l'accueil. L'admin le lit sans savoir qui l'a écrit."""
+
+    contenu = models.CharField(max_length=500)
+    # Sert seulement à limiter le nombre d'envois par jour
+    session = models.CharField(max_length=64, db_index=True)
+    lu = models.BooleanField(default=False)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Suggestion'
+        verbose_name_plural = 'Suggestions'
+        ordering = ['-id']
+
+    def __str__(self):
+        return self.contenu[:40]

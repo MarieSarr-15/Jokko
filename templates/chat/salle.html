@@ -4,7 +4,7 @@
 {% block title %}Discussion{% endblock %}
 {% block extra_css %}
 <style>
-  .jk-entete, .jk-footer { display: none !important; }
+  .jk-entete, .jk-footer, .mystere-annonce { display: none !important; }
   body { background: #000 !important; }
   body::before, body::after { display: none !important; }
   .jk-wrap { min-height: 100vh; background: #000; }
@@ -30,7 +30,10 @@
           </div>
         </div>
       </div>
-      <button class="btn btn-jeux-mini" type="button" data-bs-toggle="collapse" data-bs-target="#jeuxBox" aria-expanded="false" aria-controls="jeuxBox"><span aria-hidden="true">🎮</span> Jeux</button>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn-send btn-cadeau" type="button" data-bs-toggle="collapse" data-bs-target="#cadeauxBox" aria-expanded="false" aria-controls="cadeauxBox" aria-label="Envoyer un cadeau"><span aria-hidden="true">🎁</span></button>
+        <button class="btn btn-jeux-mini" type="button" data-bs-toggle="collapse" data-bs-target="#jeuxBox" aria-expanded="false" aria-controls="jeuxBox"><span aria-hidden="true">🎮</span> Jeux</button>
+      </div>
     </div>
 
     <div class="chat-banner">Rencontre anonyme · Vous vous entendez ?</div>
@@ -47,6 +50,18 @@
       </div>
     </div>
 
+    <div class="collapse" id="cadeauxBox">
+      <div class="p-3 cadeaux-strip">
+        {% for c in cadeaux %}
+          {% if c.premium and not est_premium %}
+          <a class="cadeau verrou" href="{% url 'subscriptions:premium' %}" target="_blank" rel="noopener" aria-label="{{ c.nom }} : réservé aux abonnés"><b aria-hidden="true">{{ c.emoji }}</b><small>🔒 Abonnés</small></a>
+          {% else %}
+          <button class="cadeau" type="button" data-cadeau="{{ c.code }}" aria-label="Envoyer {{ c.nom }}"><b aria-hidden="true">{{ c.emoji }}</b><small>Envoyer</small></button>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
     <div id="jeuPanel" class="jeu-panel d-none">
       <div id="jeuZone"></div>
       <button type="button" class="jeu-quitter d-none" id="jeuQuitter"></button>
@@ -56,12 +71,18 @@
       {% for m in messages_list %}
         {% if m.type == 'systeme' %}
           <div class="bubble system">{{ m.contenu }}</div>
+        {% elif m.type == 'cadeau' %}
+          <div class="bubble don">🎁 {% if mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}Tu as envoyé{% else %}Tu as reçu un cadeau de Inconnu :{% endif %} {{ m.cadeau.nom }} {{ m.cadeau.emoji }}</div>
         {% elif mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}
           <div class="bubble me">{% if m.type == 'audio' %}<div data-audio="{{ m.id }}"></div>{% else %}{{ m.contenu }}{% endif %}</div>
         {% else %}
           <div class="bubble them">{% if m.type == 'audio' %}<div data-audio="{{ m.id }}"></div>{% else %}{{ m.contenu }}{% endif %}</div>
         {% endif %}
       {% endfor %}
+    </div>
+    <div class="depart-choix d-none" id="departChoix">
+      <button type="submit" form="formSuivant" class="btn btn-jk btn-sm">Suivant</button>
+      <a href="{% url 'home' %}" class="btn btn-jk-ghost btn-sm">Accueil</a>
     </div>
     <div class="typing-indicator" id="typing"></div>
 
@@ -100,33 +121,18 @@
     </div>
   </div>
 </div>
-
-<div class="modal" id="departModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="departTitre">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content jk-modal">
-      <div class="modal-header">
-        <h5 class="modal-title" id="departTitre">Discussion terminée</h5>
-      </div>
-      <div class="modal-body">
-        <p class="mb-0">Inconnu(e) a quitté la discussion.</p>
-      </div>
-      <div class="modal-footer">
-        <a href="{% url 'home' %}" class="btn btn-jk-ghost">Accueil</a>
-        <button type="submit" form="formSuivant" class="btn btn-jk" id="departChercher">Chercher un autre inconnu</button>
-      </div>
-    </div>
-  </div>
-</div>
 {% endblock %}
 {% block extra_js %}
 <script>
   window.JOKKOO_CHAT = {
     discussionId: {{ discussion.id }},
+    dernierId: "{{ dernier_id|stringformat:'d' }}",
     monUserId: {{ mon_user_id|default:'null' }},
     monGuest: "{{ mon_guest }}",
     csrf: "{{ csrf_token }}",
   };
 </script>
-<script src="{% static 'js/jeux.js' %}?v=11"></script>
-<script src="{% static 'js/chat.js' %}?v=8"></script>
+<script src="{% static 'js/jeux.js' %}?v=12"></script>
+<script src="{% static 'js/fil.js' %}?v=1"></script>
+<script src="{% static 'js/chat.js' %}?v=10"></script>
 {% endblock %}

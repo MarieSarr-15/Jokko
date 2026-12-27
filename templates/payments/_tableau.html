@@ -4,6 +4,8 @@
   <a class="jk-panel{% if vue == 'abonnes' %} actif{% endif %}" href="?vue=abonnes"{% if vue == 'abonnes' %} aria-current="page"{% endif %}><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></a>
   <a class="jk-panel{% if vue == 'paiements' %} actif{% endif %}" href="?vue=paiements"{% if vue == 'paiements' %} aria-current="page"{% endif %}><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></a>
   <a class="jk-panel{% if vue == 'membres' %} actif{% endif %}" href="?vue=membres"{% if vue == 'membres' %} aria-current="page"{% endif %}><span>👥 Membres</span><strong>{{ membres }}</strong></a>
+  <a class="jk-panel{% if vue == 'signales' %} actif{% endif %}" href="?vue=signales"{% if vue == 'signales' %} aria-current="page"{% endif %}><span>🚩 Signalés</span><strong>{{ signales|length }}</strong></a>
+  <a class="jk-panel{% if vue == 'suggestions' %} actif{% endif %}" href="?vue=suggestions"{% if vue == 'suggestions' %} aria-current="page"{% endif %}><span>💡 Suggestions</span><strong>{{ suggestions|length }}</strong></a>
 </nav>
 
 {% if vue == 'en_ligne' %}
@@ -15,10 +17,43 @@
 <h3 class="mt-4">Ce qu’ils font</h3>
 <div class="jk-panel">
   <div class="jk-ligne"><span>💬 En discussion</span><strong>{{ en_ligne.discussion }}</strong></div>
+  <div class="jk-ligne"><span>👥 Dans un salon</span><strong>{{ en_ligne.salon }}</strong></div>
   <div class="jk-ligne"><span>🎮 En train de jouer</span><strong>{{ en_ligne.jeu }}</strong></div>
   <div class="jk-ligne"><span>🔎 Cherchent quelqu’un</span><strong>{{ en_ligne.recherche }}</strong></div>
 </div>
 <p class="text-muted mt-3">Ton compte admin n’est pas compté. Quelqu’un qui part disparaît du compte après 1 min 30.</p>
+{% elif vue == 'signales' %}
+<h3 class="mt-4">Messages signalés</h3>
+{% for s in signales %}
+  <div class="jk-panel mb-3">
+    <strong>{{ s.signale_user.pseudonyme|default:'Personne sans compte' }}</strong>
+    <span class="text-muted">— {% if s.message_salon %}salon{% elif s.message_mystere_id %}message mystère{% else %}discussion{% endif %}, {{ s.cree_le|date:"d/m/Y à H:i" }}</span>
+    <blockquote class="signale">{{ s.description|default:'(sans texte)' }}</blockquote>
+    <form method="post" action="{% url 'moderation:decider' s.pk %}" class="d-flex flex-wrap gap-2">
+      {% csrf_token %}
+      {% if s.message_salon %}<button class="btn btn-jk btn-sm" name="choix" value="supprimer">Supprimer le message</button>{% endif %}
+      {% if s.signale_user %}<button class="btn btn-jk btn-sm" name="choix" value="bloquer" onclick="return confirm('Bloquer cette personne ? Elle ne pourra plus écrire.')">Bloquer la personne</button>{% endif %}
+      <button class="btn btn-jk-ghost btn-sm" name="choix" value="ignorer">Ignorer</button>
+    </form>
+  </div>
+{% empty %}<div class="jk-panel text-center">Aucun message signalé 👍</div>{% endfor %}
+{% if bloques %}
+<h3 class="mt-4">Personnes bloquées</h3>
+<div class="jk-panel">
+{% for b in bloques %}
+  <form method="post" action="{% url 'moderation:debloquer' b.pk %}" class="jk-ligne align-items-center">{% csrf_token %}<strong>{{ b.pseudonyme }}</strong><button class="btn btn-jk-ghost btn-sm">Débloquer</button></form>
+{% endfor %}
+</div>
+{% endif %}
+{% elif vue == 'suggestions' %}
+<h3 class="mt-4">Suggestions</h3>
+{% for s in suggestions %}
+  <div class="jk-panel mb-3">
+    <span class="text-muted">{{ s.cree_le|date:"d/m/Y à H:i" }}</span>
+    <blockquote class="signale">{{ s.contenu }}</blockquote>
+    <form method="post" action="{% url 'moderation:suggestion_lue' s.pk %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">C’est lu</button></form>
+  </div>
+{% empty %}<div class="jk-panel text-center">Aucune nouvelle suggestion</div>{% endfor %}
 {% elif vue == 'abonnes' %}
 <h3 class="mt-4">Abonnés Premium</h3>
 <div class="jk-panel">

@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from games.models import Jeu
 
-from . import services
+from . import cadeaux, services
 from .models import Discussion, Message
 
 
@@ -28,10 +28,13 @@ def salle(request, discussion_id):
         messages.info(request, 'Cette discussion est terminée.')
         return redirect('home')
 
+    liste = list(discussion.messages.filter(est_supprime=False).select_related('auteur_user'))
     return render(request, 'chat/salle.html', {
         'discussion': discussion,
-        'messages_list': discussion.messages.filter(est_supprime=False).select_related('auteur_user'),
+        'messages_list': liste,
+        'dernier_id': max((m.pk for m in liste), default=0),
         'jeux': Jeu.objects.filter(est_actif=True, mode='duo').exclude(moteur=''),
+        'cadeaux': cadeaux.LISTE,
         'mon_guest': guest_id,
         'mon_user_id': user.id if user else None,
     })

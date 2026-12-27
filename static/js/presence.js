@@ -13,3 +13,23 @@
   // Retour sur la page après une pause (téléphone verrouillé, autre application)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) signaler(); });
 })();
+
+/* Annonce « Tu as un message mystère » en haut des pages, pour les membres. */
+(function () {
+  const lien = document.getElementById('mystereAnnonce');
+  if (!lien) return;
+  async function regarder() {
+    if (document.hidden) return;
+    try {
+      const r = await fetch(lien.dataset.etat);
+      if (!r.ok) return;
+      const etat = await r.json();
+      lien.querySelector('span').textContent = etat.texte;
+      lien.classList.toggle('d-none', !etat.texte);
+      document.dispatchEvent(new CustomEvent('mystere', { detail: etat }));
+    } catch { /* coupure réseau : on regardera au prochain tour */ }
+  }
+  regarder();
+  setInterval(regarder, 20000);
+  document.addEventListener('visibilitychange', regarder);
+})();

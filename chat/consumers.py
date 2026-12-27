@@ -1,5 +1,7 @@
 """WebSocket consumers — chat et jeux synchronisés."""
 import json
+import time
+from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
@@ -13,17 +15,25 @@ class ChatConsumer(AsyncWebsocketConsumer):
         self.room_group = f'chat_{self.discussion_id}'
         self.user = self.scope.get('user')
         self.guest_id = (self.scope.get('session') or {}).get('guest_id', '')
-        self.accepte = await self.peut_rejoindre()
-        if not self.accepte:
+        self.accepte = False
+        etat = await self.etat_discussion()
+        if etat != 'active':
+            if etat:   # l'autre est parti pendant une coupure : la page doit le savoir
+                await self.accept()
+                await self.envoyer('systeme', event='quitte')
             await self.close()
             return
+        self.accepte = True
 
         await self.channel_layer.group_add(self.room_group, self.channel_name)
         await self.accept()
         await self.annoncer('online')
-        vue = await self.vue_ouverte()
+        for message in await self.messages_manques(self.demande('depuis')):
+            await self.envoyer('message', **message)
+        vue = await self.vue_ouverte(self.demande('partie'))
         if vue:
             await self.envoyer('jeu', vue=vue)
+        await self.envoyer('pret')
 
     async def disconnect(self, close_code):
         if not getattr(self, 'accepte', False):
@@ -40,12 +50,25 @@ class ChatConsumer(AsyncWebsocketConsumer):
             return
         action = data.get('action')
 
-        if action == 'message':
+        if action == 'ping':
+            await self.envoyer('pong')
+        elif action == 'message':
             contenu = str(data.get('contenu') or '').strip()
             if not contenu or len(contenu) > 2000:
                 return
-            msg = await self.creer_message(contenu)
+            msg = await self.creer_message(contenu, str(data.get('cle') or '')[:40])
             if msg:
+                await self.channel_layer.group_send(
+                    self.room_group, {'type': 'chat_message', 'message': msg})
+        elif action == 'cadeau':
+            # Un cadeau à la fois : l'animation a le temps de se jouer
+            if time.monotonic() - getattr(self, 'dernier_cadeau', -10) < 1.5:
+                return
+            msg, refus = await self.offrir(data.get('cadeau'))
+            if refus:
+                await self.envoyer('cadeau_refus', message=refus)
+            elif msg:
+                self.dernier_cadeau = time.monotonic()
                 await self.channel_layer.group_send(
                     self.room_group, {'type': 'chat_message', 'message': msg})
         elif action == 'typing':
@@ -58,6 +81,11 @@ class ChatConsumer(AsyncWebsocketConsumer):
             elif partie_id:
                 await self.channel_layer.group_send(
                     self.room_group, {'type': 'jeu_event', 'partie_id': partie_id})
+
+    def demande(self, nom):
+        """Nombre donné dans l'adresse par la page, None s'il manque."""
+        valeur = parse_qs(self.scope.get('query_string', b'').decode()).get(nom, [''])[0]
+        return int(valeur) if valeur.isdecimal() and len(valeur) < 19 else None
 
     # --- Envois ---
 
@@ -93,22 +121,48 @@ class ChatConsumer(AsyncWebsocketConsumer):
     # --- Base de données ---
 
     @database_sync_to_async
-    def peut_rejoindre(self):
+    def etat_discussion(self):
+        """Statut de la discussion, None pour un étranger."""
         from .models import Discussion
-        d = Discussion.objects.filter(pk=self.discussion_id, statut='active').first()
-        return bool(d and d.est_participant(user=self.user, guest_id=self.guest_id))
+        d = Discussion.objects.filter(pk=self.discussion_id).first()
+        return d.statut if d and d.est_participant(user=self.user, guest_id=self.guest_id) else None
 
     @database_sync_to_async
-    def creer_message(self, contenu):
+    def messages_manques(self, depuis):
+        """Messages arrivés pendant une coupure, après le dernier affiché."""
+        from .models import Message
+        from .services import message_json
+        if depuis is None:
+            return []
+        return [message_json(m) for m in Message.objects.filter(
+            discussion_id=self.discussion_id, pk__gt=depuis, est_supprime=False).exclude(type='systeme')[:500]]
+
+    @database_sync_to_async
+    def offrir(self, code):
+        """Retourne (message, refus éventuel)."""
+        from . import cadeaux
+        if not isinstance(code, str) or code not in cadeaux.CADEAUX:
+            return None, None
+        abonne = self.user and self.user.is_authenticated and self.user.est_premium
+        if cadeaux.CADEAUX[code][2] and not abonne:
+            return None, 'Ce cadeau est réservé aux abonnés.'
+        return self._enregistrer(cadeaux.tirer(code), 'cadeau'), None
+
+    @database_sync_to_async
+    def creer_message(self, contenu, cle=''):
+        return self._enregistrer(contenu, 'texte', cle)
+
+    def _enregistrer(self, contenu, genre, cle=''):
         from .models import Discussion, Message
         from .services import message_json
         # Plus aucun message une fois la discussion quittée
         if not Discussion.objects.filter(pk=self.discussion_id, statut='active').exists():
             return None
         user = self.user if self.user and self.user.is_authenticated else None
-        return message_json(Message.objects.create(
-            discussion_id=self.discussion_id, auteur_user=user,
-            auteur_guest='' if user else self.guest_id, contenu=contenu, type='texte'))
+        qui = {'discussion_id': self.discussion_id, 'auteur_user': user,
+               'auteur_guest': '' if user else self.guest_id}
+        deja = Message.objects.filter(**qui, cle=cle).first() if cle else None
+        return message_json(deja or Message.objects.create(**qui, contenu=contenu, type=genre, cle=cle))
 
     @database_sync_to_async
     def action_jeu(self, action, data):
@@ -141,9 +195,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return vue_partie(partie, self.user, self.guest_id) if partie else None
 
     @database_sync_to_async
-    def vue_ouverte(self):
+    def vue_ouverte(self, partie_id=None):
+        """Partie à afficher : celle en cours, ou celle qui s'est finie pendant une coupure."""
         from games.services import partie_ouverte, vue_partie
 
         from .models import Discussion
-        partie = partie_ouverte(Discussion.objects.get(pk=self.discussion_id))
+        discussion = Discussion.objects.get(pk=self.discussion_id)
+        partie = partie_ouverte(discussion)
+        if not partie and partie_id:
+            partie = discussion.parties.select_related('jeu', 'lanceur_user').filter(pk=partie_id).first()
         return vue_partie(partie, self.user, self.guest_id) if partie else None

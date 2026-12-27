@@ -429,6 +429,24 @@ class PartiesTests(TestCase):
             p.refresh_from_db()
             self.assertEqual(p.statut, 'terminee')
 
+    def test_memory_temps_ecoule(self):
+        for niveau, duree in (('facile', 45), ('moyen', 75), ('difficile', 120)):
+            d = moteur.nouvelle('memory', ['1'], niveau=niveau)
+            t, paires = d['debut'], moteur.NIVEAUX[niveau]
+            self.assertEqual(moteur.vue(d, '1', t + 5)['restant'], duree - 5)
+            self.assertFalse(moteur.jouer(d, '1', {'type': 'temps', 'coups': 9, 'trouvees': 3}, t + duree - 2))
+            self.assertTrue(moteur.jouer(d, '1', {'type': 'temps', 'coups': 9, 'trouvees': 3}, t + duree + 1))
+            v = moteur.vue(d, '1')
+            self.assertEqual((v['phase'], v['gagne'], v['trouvees']), ('fini', False, 3))
+            d = moteur.nouvelle('memory', ['1'], niveau=niveau)
+            moteur.jouer(d, '1', {'type': 'fini', 'coups': paires}, d['debut'] + duree - 1)
+            self.assertTrue(moteur.vue(d, '1')['gagne'])
+        # Une partie commencée avant l'arrivée du temps se termine normalement
+        d = moteur.nouvelle('memory', ['1'], niveau='facile')
+        del d['debut'], d['duree']
+        self.assertNotIn('restant', moteur.vue(d, '1'))
+        self.assertTrue(moteur.jouer(d, '1', {'type': 'fini', 'coups': 9}))
+
     def test_pages(self):
         for connecte in (False, True):
             if connecte:

@@ -6,7 +6,7 @@ Le site tourne sur un seul serveur ; avec plusieurs, il faudrait un stockage par
 import threading
 import time
 
-LIEUX = ('discussion', 'recherche', 'jeu')
+LIEUX = ('discussion', 'recherche', 'jeu', 'salon')
 EXPIRE = 90   # secondes sans signal (un onglet caché n'envoie qu'un signal par minute)
 
 _vus = {}     # clé de la personne : (dernier signal, membre ?, lieu)

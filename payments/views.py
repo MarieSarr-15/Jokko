@@ -19,6 +19,8 @@ from django.views.decorators.http import require_POST
 
 from accounts import presence
 
+from moderation import services as moderation
+
 from . import manuel, saspay
 from .models import Paiement
 from .services import PaiementService, numero_wave
@@ -107,9 +109,12 @@ def tableau(request):
     _reserve_admin(request)
     page = 'payments/_tableau.html' if 'partiel' in request.GET else 'payments/tableau.html'
     vue = request.GET.get('vue')
-    if vue not in ('en_ligne', 'abonnes', 'paiements', 'membres'):
+    if vue not in ('en_ligne', 'abonnes', 'paiements', 'membres', 'signales', 'suggestions'):
         vue = 'valider'
-    return render(request, page, {**manuel.tableau(), 'en_ligne': presence.compter(), 'vue': vue})
+    return render(request, page, {
+        **manuel.tableau(), 'en_ligne': presence.compter(), 'vue': vue,
+        'signales': moderation.a_traiter(), 'bloques': moderation.bloques(),
+        'suggestions': moderation.suggestions()})
 
 
 @login_required

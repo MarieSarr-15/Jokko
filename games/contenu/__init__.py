@@ -28,7 +28,7 @@ JEUX = [
     ('vrai-ou-faux-solo', 'Vrai ou faux', '✅', 'vf', 'solo', False,
      '10 affirmations : à toi de démêler le vrai du faux.'),
     ('memory', 'Memory', '🃏', 'memory', 'solo', False,
-     'Retrouve les paires en un minimum de coups.'),
+     'Retrouve toutes les paires avant la fin du temps.'),
     ('mots-meles', 'Mots mêlés', '🔎', 'mots', 'solo', False,
      'Trouve les mots cachés dans les lettres mélangées.'),
 ]

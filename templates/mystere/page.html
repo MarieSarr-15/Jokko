@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Message mystère{% endblock %}
+{% block content %}
+<div class="container jk-section mystere">
+  <h2>💌 Message mystère</h2>
+  <p class="sub">Écris un message : il part au hasard vers un inconnu. Personne ne sait qui l’a écrit.</p>
+
+  {% if recu %}
+  <div class="jk-panel mystere-recu" id="recu">
+    <div class="mystere-ferme">
+      <span class="mystere-enveloppe" aria-hidden="true">💌</span>
+      <p><strong>Tu as un message mystère</strong></p>
+      <button type="button" class="btn btn-jk" id="ouvrir">Ouvrir</button>
+    </div>
+    <div class="mystere-ouvert" hidden>
+      <p class="text-muted mb-1">Un inconnu t’a écrit :</p>
+      <blockquote>{{ recu.contenu }}</blockquote>
+      <form method="post" action="{% url 'mystere:agir' recu.pk 'repondre' %}">
+        {% csrf_token %}
+        <label class="form-label" for="reponse">Ta réponse</label>
+        <textarea class="form-control mb-3" id="reponse" name="contenu" rows="3" maxlength="{{ longueur }}" required></textarea>
+        <button class="btn btn-jk">Répondre</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <form method="post" action="{% url 'mystere:agir' recu.pk 'passer' %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">Passer</button></form>
+        <form method="post" action="{% url 'mystere:agir' recu.pk 'signaler' %}" onsubmit="return confirm('Signaler ce message ?')">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">🚩 Signaler</button></form>
+      </div>
+    </div>
+  </div>
+  {% elif attend %}
+  <div class="jk-panel mystere-recu">
+    <span class="mystere-enveloppe" aria-hidden="true">💌</span>
+    <p><strong>Un message mystère attend quelqu’un</strong><br>Connecte-toi pour le découvrir : c’est gratuit.</p>
+    <button type="button" class="btn btn-jk" data-compte>Se connecter</button>
+  </div>
+  {% endif %}
+
+  <div class="jk-panel mt-3">
+    <h3>Envoyer un message mystère</h3>
+    {% if restants == 0 %}
+    <p>🔒 Tu as envoyé tes {{ par_jour }} messages du jour. Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour en envoyer sans limite.</p>
+    <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
+    {% else %}
+    <form method="post" action="{% url 'mystere:envoyer' %}"{% if not user.is_authenticated %} data-compte{% endif %}>
+      {% csrf_token %}
+      <textarea class="form-control mb-2" name="contenu" rows="3" maxlength="{{ longueur }}" required aria-label="Ton message mystère" placeholder="Quel est ton plus grand rêve ?"></textarea>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="text-muted">{% if restants is None %}Messages illimités{% else %}Il te reste {{ restants }} message{{ restants|pluralize }} aujourd’hui{% endif %}</span>
+        <button class="btn btn-jk">Envoyer au hasard</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if echanges %}
+  <h3 class="mt-4">Mes messages</h3>
+  {% for e in echanges %}
+  <div class="jk-panel mystere-echange mt-3">
+    <p><small>{% if e.envoye %}Toi{% else %}Inconnu{% endif %}</small>{{ e.contenu }}</p>
+    {% if e.reponse %}<p><small>{% if e.envoye %}Inconnu{% else %}Toi{% endif %}</small>{{ e.reponse }}</p>{% endif %}
+    {% if e.statut == 'attente' or e.statut == 'recu' %}
+      <p class="mystere-etat">⏳ En attente d’une réponse…</p>
+    {% elif e.discussion_id %}
+      <a class="btn btn-jk btn-sm" href="{% url 'chat:salle' e.discussion_id %}">Ouvrir la discussion</a>
+    {% elif e.statut == 'repondu' %}
+      {% if e.jai_dit_oui %}
+      <p class="mystere-etat">⏳ Tu veux discuter. On attend la réponse de l’inconnu.</p>
+      {% else %}
+      {% if e.il_a_dit_oui %}<p class="mystere-etat">💜 L’inconnu veut discuter avec toi !</p>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'mystere:agir' e.id 'discuter' %}">{% csrf_token %}<button class="btn btn-jk btn-sm">Discuter en privé</button></form>
+        <form method="post" action="{% url 'mystere:agir' e.id 'refuser' %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">Non merci</button></form>
+        {% if e.envoye %}<form method="post" action="{% url 'mystere:agir' e.id 'signaler' %}" onsubmit="return confirm('Signaler cette réponse ?')">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">🚩 Signaler</button></form>{% endif %}
+      </div>
+      {% endif %}
+    {% else %}
+      <p class="mystere-etat">Terminé</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  document.getElementById('ouvrir')?.addEventListener('click', () => {
+    document.querySelector('.mystere-ferme').hidden = true;
+    document.querySelector('.mystere-ouvert').hidden = false;
+    document.getElementById('reponse').focus();
+  });
+  // La page se met à jour seule, mais jamais pendant que la personne écrit ou lit son message
+  const version = "{{ version|default:'' }}";
+  document.addEventListener('mystere', (e) => {
+    const occupe = [...document.querySelectorAll('.mystere textarea')].some((t) => t.value.trim())
+      || document.querySelector('.mystere-ouvert:not([hidden])');
+    if (version && e.detail.version && e.detail.version !== version && !occupe) location.reload();
+  });
+})();
+</script>
+{% endblock %}

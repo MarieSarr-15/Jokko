@@ -28,6 +28,8 @@ def message_json(msg):
         'auteur_user_id': msg.auteur_user_id,
         'cree_le': msg.cree_le.strftime('%H:%M'),
         'type_msg': msg.type,
+        'cadeau': msg.cadeau,
+        'cle': msg.cle,
     }
 
 

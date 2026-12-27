@@ -12,5 +12,7 @@ def jokkoo_user(request):
         'guest_id': getattr(request, 'guest_id', ''),
         'est_premium': est_premium,
         'parties_gratuites': settings.PARTIES_GRATUITES_JOUR,
+        'mysteres_jour': settings.MYSTERES_JOUR,
+        'salon_messages_jour': settings.SALON_MESSAGES_JOUR,
         'premium_prix': settings.PREMIUM_PRIX_FCFA,
     }

@@ -3,8 +3,6 @@
   const cfg = window.JOKKOO_CHAT;
   const $ = (id) => document.getElementById(id);
   const { esc } = window.JokkooJeux;
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/ws/chat/${cfg.discussionId}/`);
   const messagesEl = $('messages'), typingEl = $('typing'), statusDot = $('statusDot');
   const statusText = $('statusText'), panneau = $('jeuPanel'), input = $('msgInput');
 
@@ -15,10 +13,11 @@
     return bootstrap.Modal.getOrCreateInstance($(id));
   };
   const invitation = fenetre('jeuInviteModal');
-  const depart = fenetre('departModal');
 
   let jePars = false, discussionFinie = false, typingTimer = null, absence = null;
-  const envoyer = (objet) => { if (ws.readyState === 1 && !discussionFinie) ws.send(JSON.stringify(objet)); };
+  let fil = null, dernierId = Number(cfg.dernierId) || 0;
+  const envoyer = (objet) => Boolean(fil && !discussionFinie && fil.envoyer(objet));
+  const patienter = () => { if (!discussionFinie) passager('Reconnexion en cours. Réessaie dans un instant.'); };
   const cEstMoi = (userId, guestId) => (cfg.monUserId ? userId === cfg.monUserId : !userId && guestId === cfg.monGuest);
 
   // --- Messages ---
@@ -28,6 +27,7 @@
     if (contenu instanceof Node) div.appendChild(contenu); else div.textContent = contenu;
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
   }
 
   function lecteur(id) {
@@ -40,11 +40,18 @@
   document.querySelectorAll('[data-audio]').forEach((el) => el.appendChild(lecteur(el.dataset.audio)));
   messagesEl.scrollTop = messagesEl.scrollHeight;
 
+  const enRoute = new Map(); // messages pas encore confirmés par le serveur
+  let pret = false;
   $('chatForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const contenu = input.value.trim();
-    if (!contenu || ws.readyState !== 1) return;
-    envoyer({ action: 'message', contenu });
+    if (!contenu || discussionFinie) return;
+    // Affiché tout de suite ; s'il y a une coupure, il partira au retour du réseau
+    const cle = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    const div = bulle('me', contenu);
+    enRoute.set(cle, { contenu, div });
+    setTimeout(() => { if (enRoute.has(cle)) div.classList.add('en-route'); }, 1500);
+    if (pret) envoyer({ action: 'message', contenu, cle });
     input.value = '';
   });
   let dernierTyping = 0;
@@ -54,8 +61,33 @@
     envoyer({ action: 'typing' });
   });
 
+  // --- Cadeaux ---
+  function texteCadeau(c, moi) {
+    return moi ? `🎁 Tu as envoyé ${c.nom} ${c.emoji}` : `🎁 Tu as reçu un cadeau de Inconnu : ${c.nom} ${c.emoji}`;
+  }
+  // Une grande image au centre et une pluie de petites, puis tout disparaît
+  function animer(c) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.cadeau-scene').forEach((s) => s.remove());
+    const scene = document.createElement('div');
+    scene.className = `cadeau-scene${c.surprise ? ' surprise' : ''}`;
+    scene.setAttribute('aria-hidden', 'true');
+    scene.innerHTML = `${c.surprise ? '<span class="cadeau-boite">🎁</span>' : ''}<span class="cadeau-grand">${esc(c.emoji)}</span>${
+      Array.from({ length: 18 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.2 + (c.surprise ? 1.1 : 0)).toFixed(2)}s;font-size:${(1.2 + Math.random() * 1.6).toFixed(1)}rem">${esc(c.emoji)}</i>`).join('')}`;
+    document.body.appendChild(scene);
+    setTimeout(() => scene.remove(), c.surprise ? 4800 : 3600);
+  }
+  const boiteCadeaux = () => bootstrap.Collapse.getOrCreateInstance($('cadeauxBox'), { toggle: false });
+  document.querySelectorAll('[data-cadeau]').forEach((b) => b.addEventListener('click', () => {
+    boiteCadeaux().hide();
+    if (!envoyer({ action: 'cadeau', cadeau: b.dataset.cadeau })) patienter();
+  }));
+  // Un seul tiroir ouvert à la fois
+  $('cadeauxBox').addEventListener('show.bs.collapse', () => fermerListe());
+  $('jeuxBox').addEventListener('show.bs.collapse', () => boiteCadeaux().hide());
+
   // --- Jeux ---
-  let partieId = null, enCours = false, cacher = null, invitationOuverte = false;
+  let partieId = null, enCours = false, partieOuverte = false, cacher = null, invitationOuverte = false;
   const jeu = window.JokkooJeux.creer($('jeuZone'), {
     envoyer: (coup) => envoyer({ action: 'coup', partie_id: partieId, coup }),
     actionsFin: (vue) => `<button type="button" class="btn btn-jk btn-sm" data-rejouer="${vue.jeu.id}">Rejouer</button>
@@ -86,7 +118,7 @@
       window.JokkooCompte.ouvrir({ apres: () => { sessionStorage.setItem('jeuVoulu', `${cfg.discussionId}:${id}`); location.reload(); } });
       return;
     }
-    envoyer({ action: 'invite_jeu', jeu_id: Number(id) });
+    if (!envoyer({ action: 'invite_jeu', jeu_id: Number(id) })) patienter();
   };
   document.querySelectorAll('[data-jeu]').forEach((b) => b.addEventListener('click', () => inviter(b.dataset.jeu)));
   panneau.addEventListener('click', (e) => {
@@ -116,6 +148,7 @@
     const nouvelle = vue.id !== partieId;
     partieId = vue.id;
     enCours = vue.statut === 'en_cours';
+    partieOuverte = enCours || vue.statut === 'invitation';
     invitationOuverte = vue.statut === 'invitation' && !vue.lanceur;
     const nom = `${vue.jeu.icone} ${vue.jeu.nom}`;
     if (vue.statut === 'invitation') {
@@ -219,7 +252,9 @@
   function alerterDepart() {
     if (discussionFinie) return;
     discussionFinie = true;
-    bulle('system', 'Inconnu(e) a quitté la discussion.');
+    clearTimeout(absence);
+    fil.arreter();
+    bulle('system', 'Inconnu a quitté la discussion.');
     statusDot.classList.add('offline');
     statusText.textContent = 'Parti(e)';
     typingEl.textContent = '';
@@ -228,51 +263,78 @@
     document.querySelectorAll('[data-audio]').forEach((el) => el.remove());
     input.disabled = true;
     input.placeholder = 'Discussion terminée';
-    document.querySelectorAll('.btn-send, .btn-jeux-mini').forEach((b) => { b.disabled = true; });
+    document.querySelectorAll('.btn-send, .btn-jeux-mini, .btn-cadeau').forEach((b) => { b.disabled = true; });
     $('jeuxBox').classList.remove('show');
+    $('cadeauxBox').classList.remove('show');
     invitation.hide();
-    depart.show();
+    // Rien ne change tout seul : la personne relit la discussion et choisit
+    messagesEl.appendChild($('departChoix'));
+    $('departChoix').classList.remove('d-none');
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   }
-  $('formSuivant').addEventListener('submit', () => { jePars = true; });
+  $('formSuivant').addEventListener('submit', () => { jePars = true; fil.arreter(); });
 
   // --- Réception ---
-  ws.onmessage = (ev) => {
-    const data = JSON.parse(ev.data);
+  // Tout est rattrapé : on envoie ce qui a été écrit pendant la coupure
+  function toutEstPret() {
+    pret = true;
+    enRoute.forEach(({ contenu }, cle) => envoyer({ action: 'message', contenu, cle }));
+    const [discussion, id] = (sessionStorage.getItem('jeuVoulu') || '').split(':');
+    sessionStorage.removeItem('jeuVoulu');
+    if (id && Number(discussion) === cfg.discussionId && cfg.monUserId) inviter(id);
+  }
+
+  function recevoir(data) {
     const moi = cEstMoi(data.auteur_user_id ?? data.user_id, data.auteur_guest || data.guest_id);
-    if (data.type === 'message') {
+    if (data.type === 'pret') toutEstPret();
+    else if (data.type === 'message') {
+      const mien = moi && enRoute.get(data.cle);
+      if (mien) { mien.div.classList.remove('en-route'); enRoute.delete(data.cle); }
+      if (vus.has(data.id)) return;
+      vus.add(data.id);
+      dernierId = Math.max(dernierId, data.id);
+      if (mien) return; // déjà affiché quand il a été écrit
       if (data.type_msg === 'audio') {
         const boite = document.createElement('div');
         boite.dataset.audio = data.id;
         boite.appendChild(lecteur(data.id));
         bulle(moi ? 'me' : 'them', boite);
+      } else if (data.type_msg === 'cadeau') {
+        bulle('don', texteCadeau(data.cadeau, moi));
+        animer(data.cadeau);
       } else bulle(moi ? 'me' : 'them', data.contenu);
     } else if (data.type === 'typing' && !moi) {
       typingEl.textContent = 'Inconnu(e) écrit…';
       clearTimeout(typingTimer);
       typingTimer = setTimeout(() => { typingEl.textContent = ''; }, 1500);
     } else if (data.type === 'presence' && !moi && !discussionFinie) {
-      statusDot.classList.toggle('offline', data.event !== 'online');
-      statusText.textContent = data.event === 'online' ? 'Connecté' : 'Hors ligne';
-      // Page fermée en pleine partie (8 s pour laisser passer un simple rechargement)
+      // L'inconnu reste « Connecté » tant qu'il n'a pas quitté. En pleine partie seulement,
+      // on prévient après une minute, pour ne pas bloquer l'autre joueur.
       clearTimeout(absence);
-      if (data.event !== 'online') absence = setTimeout(() => { if (enCours && !discussionFinie) bulle('system', 'L’inconnu n’est plus là. Tu peux quitter le jeu.'); }, 8000);
+      if (data.event !== 'online') {
+        absence = setTimeout(() => {
+          if (enCours && !discussionFinie) bulle('system', 'Inconnu met du temps à jouer. Tu peux l’attendre ou quitter le jeu.');
+        }, 60000);
+      }
     } else if (data.type === 'systeme' && data.event === 'quitte') {
       if (!jePars) alerterDepart();
     } else if (data.type === 'jeu') recevoirJeu(data.vue);
+    else if (data.type === 'cadeau_refus') avis(`🔒 ${esc(data.message)}`, boutonPremium);
     else if (data.type === 'jeu_refus') {
       if (enCours) bulle('system', data.message);
       else if (data.premium) avis(esc(data.message), boutonPremium);
       else passager(esc(data.message));
     }
-  };
-  ws.onopen = () => {
-    const [discussion, id] = (sessionStorage.getItem('jeuVoulu') || '').split(':');
-    sessionStorage.removeItem('jeuVoulu');
-    if (id && Number(discussion) === cfg.discussionId && cfg.monUserId) inviter(id);
-  };
-  ws.onclose = () => {
-    if (discussionFinie || jePars) return;
-    statusDot.classList.add('offline');
-    statusText.textContent = 'déconnecté — recharge la page';
-  };
+  }
+
+  const vus = new Set();
+  fil = window.JokkooFil({
+    adresse: () => { pret = false; return `/ws/chat/${cfg.discussionId}/?depuis=${dernierId}${partieOuverte ? `&partie=${partieId}` : ''}`; },
+    recevoir,
+    statut: (ok) => {
+      if (discussionFinie) return;
+      statusDot.classList.toggle('offline', !ok);
+      statusText.textContent = ok ? 'Connecté' : 'Reconnexion…';
+    },
+  });
 })();

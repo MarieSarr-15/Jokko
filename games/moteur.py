@@ -21,6 +21,7 @@ CARTES = [
     ('🐑', 'Mouton'), ('🌶️', 'Piment'), ('🐪', 'Dromadaire'), ('👑', 'Couronne'),
 ]
 NIVEAUX = {'facile': 6, 'moyen': 8, 'difficile': 12}
+TEMPS_MEMORY = {'facile': 45, 'moyen': 75, 'difficile': 120}   # secondes
 
 
 def autre(role):
@@ -77,7 +78,8 @@ def nouvelle(moteur, joueurs, items=None, niveau=None, premier='1'):
     elif moteur == 'memory':
         tirage = random.sample(CARTES, NIVEAUX[niveau]) * 2
         random.shuffle(tirage)
-        d.update(phase='jeu', niveau=niveau, cartes=tirage, coups=0)
+        d.update(phase='jeu', niveau=niveau, cartes=tirage, coups=0,
+                 debut=time.time(), duree=TEMPS_MEMORY[niveau])
     return d
 
 
@@ -103,7 +105,9 @@ def jouer(d, role, coup, maintenant=None):
         return pierre_feuille.jouer(d, role, coup, _entier(coup.get('case'), pierre_feuille.CASES), t)
     if d['moteur'] == 'mots':
         return mots_meles.jouer(d, coup, _entier, t)
-    return {'aov': _jouer_aov, 'memory': _jouer_memory}[d['moteur']](d, role, coup)
+    if d['moteur'] == 'memory':
+        return _jouer_memory(d, coup, t)
+    return _jouer_aov(d, role, coup)
 
 
 # --- Quiz, vrai ou faux, calcul, tu préfères, compatibilité ---
@@ -189,13 +193,19 @@ def _jouer_aov(d, role, coup):
 
 # --- Memory : joué dans le navigateur, seul le résultat est enregistré ---
 
-def _jouer_memory(d, role, coup):
-    paires = len(d['cartes']) // 2
-    coups = _entier(coup.get('coups'), 1000)
-    if coup.get('type') != 'fini' or coups is None or coups < paires:
+def _jouer_memory(d, coup, t):
+    paires, duree = len(d['cartes']) // 2, d.get('duree')   # pas de temps sur les anciennes parties
+    coups, ecoule = _entier(coup.get('coups'), 10000), t - d.get('debut', t)
+    if coups is None:
         return False
-    d.update(phase='fini', coups=coups)
-    return True
+    if coup.get('type') == 'fini' and coups >= paires and (not duree or ecoule <= duree + 5 * MARGE):
+        d.update(phase='fini', coups=coups, trouvees=paires, gagne=True)
+        return True
+    if coup.get('type') in ('temps', 'fini') and duree and ecoule >= duree:
+        trouvees = _entier(coup.get('trouvees'), paires + 1) or 0
+        d.update(phase='fini', coups=coups, trouvees=min(trouvees, coups), gagne=False)
+        return True
+    return False
 
 
 # --- Ce que voit un joueur ---
@@ -233,7 +243,10 @@ def vue(d, role, maintenant=None):
         v.update(index=min(d['index'], d['total'] - 1), total=d['total'],
                  mon_tour=d['tour'] == role, genre=d['genre'], texte=d['texte'], reponse=d.get('reponse', ''))
     elif moteur == 'memory':
-        v.update(cartes=d['cartes'], niveau=d['niveau'], coups=d['coups'])
+        v.update(cartes=d['cartes'], niveau=d['niveau'], coups=d['coups'], duree=d.get('duree'),
+                 trouvees=d.get('trouvees', len(d['cartes']) // 2), gagne=d.get('gagne', True))
+        if phase == 'jeu' and d.get('duree'):
+            v['restant'] = max(0, round(d['duree'] - (t - d['debut']), 2))
     if phase == 'fini':
         v['resultat'] = _resultat(d, role, solo)
         if moteur in ('preferes', 'compat'):

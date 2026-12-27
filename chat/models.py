@@ -3,6 +3,8 @@ from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.db import models
 
+from . import cadeaux
+
 
 def stockage_audio():
     """Dossier privé : les audios passent par une vue qui vérifie les participants."""
@@ -19,6 +21,7 @@ class Discussion(models.Model):
     TYPE_CHOICES = [
         ('global', 'Matching global'),
         ('localite', 'Par localité'),
+        ('mystere', 'Message mystère'),
     ]
 
     participant1_user = models.ForeignKey(
@@ -84,6 +87,7 @@ class Message(models.Model):
         ('systeme', 'Système'),
         ('jeu', 'Jeu'),
         ('audio', 'Audio'),
+        ('cadeau', 'Cadeau'),
     ]
 
     discussion = models.ForeignKey(Discussion, on_delete=models.CASCADE, related_name='messages')
@@ -95,6 +99,8 @@ class Message(models.Model):
     contenu = models.TextField('Contenu')
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='texte')
     audio = models.FileField('Audio', storage=stockage_audio, blank=True)
+    # Donnée par le navigateur : un message renvoyé après une coupure n'est pas écrit deux fois
+    cle = models.CharField(max_length=40, blank=True)
     est_supprime = models.BooleanField('Supprimé', default=False)
     cree_le = models.DateTimeField(auto_now_add=True)
 
@@ -105,6 +111,10 @@ class Message(models.Model):
 
     def __str__(self):
         return f'Msg #{self.pk} — {self.contenu[:40]}'
+
+    @property
+    def cadeau(self):
+        return cadeaux.decrire(self.contenu) if self.type == 'cadeau' else None
 
     def auteur_affiche(self):
         if self.type == 'systeme':

@@ -35,7 +35,7 @@ SOLO = {
            'Il y a 10 phrases. Chaque bonne réponse donne 1 point.'],
     'memory': ['Les cartes sont cachées. Touche deux cartes pour les retourner.',
                'Si elles sont pareilles, elles restent ouvertes. Sinon, retiens leur place.',
-               'Trouve toutes les paires en un minimum de coups.'],
+               'Trouve toutes les paires avant la fin du temps.'],
     'mots': ['Des mots sont cachés dans les lettres.',
              'Glisse le doigt sur un mot, ou touche sa première puis sa dernière lettre.',
              'Trouve tous les mots de la liste, le plus vite possible.'],
@@ -61,8 +61,18 @@ def jouer(d, role, coup, t):
     return True
 
 
+def _temps(secondes):
+    minutes, reste = divmod(secondes, 60)
+    if not minutes:
+        return f'{reste} secondes'
+    return f'{minutes} min {reste}' if reste else f'{minutes} minute{"s" if minutes > 1 else ""}'
+
+
 def vue(d, role):
     prets, solo = d['annonce']['prets'], len(d['joueurs']) == 1
+    regles = (SOLO if solo else DUO)[d['moteur']]
+    if d['moteur'] == 'memory' and d.get('duree'):
+        regles = [*regles, f'Tu as {_temps(d["duree"])}. Le temps part quand tu cliques sur « J’ai compris ».']
     return {'moteur': d['moteur'], 'phase': 'annonce', 'solo': solo, 'niveau': d.get('niveau'),
-            'regles': (SOLO if solo else DUO)[d['moteur']],
+            'regles': regles,
             'pret': role in prets, 'autre_pret': any(r != role for r in prets)}

@@ -44,6 +44,8 @@ INSTALLED_APPS = [
     'subscriptions',
     'payments',
     'moderation',
+    'salons',
+    'mystere',
 ]
 
 MIDDLEWARE = [
@@ -151,6 +153,8 @@ LOGOUT_REDIRECT_URL = 'home'
 PREMIUM_PRIX_FCFA = 600
 PREMIUM_DUREE_JOURS = 30
 PARTIES_GRATUITES_JOUR = 5   # sans Premium, tous les jeux ensemble
+MYSTERES_JOUR = 2            # sans Premium : messages mystère
+SALON_MESSAGES_JOUR = 10     # sans Premium : messages écrits dans les salons ouverts
 
 # Paiement à la main : lien Wave Business, validé sur /paiements/tableau-de-bord/
 # PAIEMENT_MANUEL=False dans .env pour repasser au paiement automatique (SasPay)
