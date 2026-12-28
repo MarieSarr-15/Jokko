@@ -9,6 +9,8 @@
   var dernier = '';
   setInterval(function () {
     if (document.hidden) return;
+    // Jamais pendant que tu écris une réponse
+    if ([].some.call(document.querySelectorAll('#tableau textarea'), function (t) { return t.value || t === document.activeElement; })) return;
     var adresse = new URL(location.href);
     adresse.searchParams.set('partiel', '1');
     fetch(adresse).then(function (r) { if (!r.ok || r.redirected) throw 0; return r.text(); })
@@ -16,6 +18,7 @@
         // On ne touche à la page que s'il y a du nouveau, pour ne pas gêner un clic
         var contenu = html.replace(/name="csrfmiddlewaretoken" value="[^"]*"/g, '');
         if (contenu === dernier) return;
+        if ([].some.call(document.querySelectorAll('#tableau textarea'), function (t) { return t.value || t === document.activeElement; })) return;
         dernier = contenu;
         document.getElementById('tableau').innerHTML = html;
       }).catch(function () {});

@@ -23,6 +23,9 @@
   {% if user.is_authenticated %}
   <a class="mystere-annonce d-none" id="mystereAnnonce" href="{% url 'mystere:page' %}" data-etat="{% url 'mystere:etat' %}"><b aria-hidden="true">💌</b><span aria-live="polite"></span></a>
   {% endif %}
+  {% if reponse_suggestion %}
+  <a class="mystere-annonce mt-2" href="{% url 'moderation:reponses' %}"><b aria-hidden="true">💡</b><span>On a répondu à ta suggestion</span></a>
+  {% endif %}
 
   {% if messages %}
   <div class="container mt-3">

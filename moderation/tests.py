@@ -25,3 +25,26 @@ class SuggestionTests(TestCase):
         self.assertContains(self.client.get(page), 'idée 2 &lt;b&gt;')
         self.assertRedirects(self.client.post(lue), page)
         self.assertNotContains(self.client.get(page), 'idée 2')
+
+    def test_repondre(self):
+        annonce, reponses = 'On a répondu', reverse('moderation:reponses')
+        self.client.post(reverse('moderation:suggerer'), {'contenu': 'plus de jeux'})
+        s = Suggestion.objects.get()
+        self.assertTrue(s.utilisateur.sans_mail)
+        self.assertNotContains(self.client.get('/'), annonce)
+        url, chef = reverse('moderation:repondre_suggestion', args=[s.pk]), self.client_class()
+        self.assertEqual(self.client.post(url, {'reponse': 'pirate'}).status_code, 404)
+        chef.force_login(Utilisateur.objects.create_superuser('c', pseudonyme='C'))
+        page = reverse('payments:tableau') + '?vue=suggestions'
+        self.assertNotContains(chef.get(page), s.utilisateur.pseudonyme)   # reste anonyme
+        self.assertNotContains(chef.get(page), 'Signalés')
+        chef.post(url, {'reponse': ' '})
+        self.assertContains(chef.get(page), 'plus de jeux')
+        self.assertRedirects(chef.post(url, {'reponse': 'Bientôt <b>'}), page)
+        self.assertNotContains(chef.get(page), 'plus de jeux')
+        autre = self.client_class()
+        self.assertNotContains(autre.get('/'), annonce)
+        self.assertNotContains(autre.get(reponses), 'Bientôt')
+        self.assertContains(self.client.get('/jeux/'), annonce)
+        self.assertContains(self.client.get(reponses), 'Bientôt &lt;b&gt;')
+        self.assertNotContains(self.client.get('/'), annonce)              # vu

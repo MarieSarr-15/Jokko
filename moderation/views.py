@@ -3,19 +3,22 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chat.models import Discussion
 from chat.services import terminer
 
 from accounts.membres import Refus
+from accounts.services import compte_du_telephone
 
 from . import services
 from .models import Blocage, Signalement
 
 
-def _retour_signalements(request, vue='signales'):
-    messages.success(request, 'C’est fait.')
+def _retour(request, vue, texte='C’est fait.'):
+    if texte:
+        messages.success(request, texte)
     reponse = redirect('payments:tableau')
     reponse['Location'] += f'?vue={vue}'
     return reponse
@@ -31,19 +34,44 @@ def decider(request, pk):
     if choix not in ('supprimer', 'bloquer', 'ignorer'):
         return HttpResponse(status=400)
     services.decider(pk, choix)
-    return _retour_signalements(request)
+    return _retour(request, 'membres')
 
 
 @require_POST
 def suggerer(request):
     """Suggestion écrite sur l'accueil, sans compte."""
     try:
-        services.suggerer(request.guest_id, request.POST.get('contenu'))
+        suggestion = services.suggerer(request.guest_id, request.POST.get('contenu'))
     except Refus as refus:
         messages.warning(request, refus.message)
     else:
-        messages.success(request, '💡 Merci ! Ta suggestion est bien arrivée.')
+        # Son pseudo permet de lui rendre la réponse, même dans plusieurs semaines
+        suggestion.utilisateur_id = compte_du_telephone(request).pk
+        suggestion.save(update_fields=['utilisateur'])
+        messages.success(request, '💡 Merci ! Ta suggestion est bien arrivée. Si on te répond, tu le verras en haut du site.')
     return redirect('home')
+
+
+@never_cache
+def reponses(request):
+    """Mes suggestions et les réponses reçues."""
+    miennes = services.mes_suggestions(request.user, request.guest_id)
+    liste = list(miennes[:20])
+    miennes.exclude(reponse='').update(reponse_vue=True)
+    return render(request, 'moderation/reponses.html', {'suggestions': liste})
+
+
+@login_required
+@require_POST
+def repondre_suggestion(request, pk):
+    if not request.user.is_superuser:
+        raise Http404
+    try:
+        services.repondre_suggestion(pk, request.POST.get('reponse'))
+    except Refus as refus:
+        messages.warning(request, refus.message)
+        return _retour(request, 'suggestions', None)
+    return _retour(request, 'suggestions', 'Réponse envoyée.')
 
 
 @login_required
@@ -52,7 +80,7 @@ def suggestion_lue(request, pk):
     if not request.user.is_superuser:
         raise Http404
     services.suggestion_lue(pk)
-    return _retour_signalements(request, 'suggestions')
+    return _retour(request, 'suggestions')
 
 
 @login_required
@@ -61,7 +89,7 @@ def debloquer(request, pk):
     if not request.user.is_superuser:
         raise Http404
     services.debloquer(pk)
-    return _retour_signalements(request)
+    return _retour(request, 'membres')
 
 
 @require_POST

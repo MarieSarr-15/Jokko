@@ -111,11 +111,11 @@ def tableau(request):
     _reserve_admin(request)
     page = 'payments/_tableau.html' if 'partiel' in request.GET else 'payments/tableau.html'
     vue = request.GET.get('vue')
-    if vue not in ('en_ligne', 'abonnes', 'paiements', 'membres', 'signales', 'suggestions'):
+    if vue not in ('en_ligne', 'abonnes', 'paiements', 'membres', 'suggestions'):
         vue = 'valider'
     return render(request, page, {
         **manuel.tableau(), 'en_ligne': presence.compter(), 'vue': vue,
-        'signales': moderation.a_traiter(), 'bloques': moderation.bloques(),
+        'bloques': moderation.bloques(),
         'suggestions': moderation.suggestions()})
 
 

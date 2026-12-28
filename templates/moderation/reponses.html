@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Mes suggestions{% endblock %}
+{% block content %}
+<div class="container jk-section">
+  <h2>💡 Mes suggestions</h2>
+  <p class="sub">Toi seul peux voir cette page.</p>
+  {% for s in suggestions %}
+  <div class="jk-panel mystere-echange mt-3">
+    <p><small>Toi, le {{ s.cree_le|date:"d/m/Y" }}</small>{{ s.contenu }}</p>
+    {% if s.reponse %}<p><small>Réponse de Jokkoo</small>{{ s.reponse|linebreaksbr }}</p>{% else %}<p class="mystere-etat">⏳ Pas encore de réponse</p>{% endif %}
+  </div>
+  {% empty %}
+  <div class="jk-panel text-center">Tu n’as pas encore envoyé de suggestion.</div>
+  {% endfor %}
+  <p class="text-center mt-4"><a class="btn btn-jk-ghost" href="{% url 'home' %}">Accueil</a></p>
+</div>
+{% endblock %}

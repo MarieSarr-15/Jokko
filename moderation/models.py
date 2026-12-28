@@ -83,8 +83,12 @@ class Suggestion(models.Model):
     """Idée ou problème écrit sur l'accueil. L'admin le lit sans savoir qui l'a écrit."""
 
     contenu = models.CharField(max_length=500)
-    # Sert seulement à limiter le nombre d'envois par jour
+    # Pour limiter les envois et rendre la réponse à la bonne personne : jamais montré à l'admin
     session = models.CharField(max_length=64, db_index=True)
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reponse = models.CharField(max_length=1000, blank=True)
+    reponse_vue = models.BooleanField(default=False)
     lu = models.BooleanField(default=False)
     cree_le = models.DateTimeField(auto_now_add=True)
 

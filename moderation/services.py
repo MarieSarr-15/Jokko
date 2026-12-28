@@ -1,5 +1,6 @@
 """Signalements des salons et des messages mystère, et décisions de l'admin."""
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -83,6 +84,24 @@ def suggerer(session, contenu):
 
 def suggestions():
     return Suggestion.objects.filter(lu=False)
+
+
+def repondre_suggestion(pk, reponse):
+    reponse = (reponse or '').strip()
+    if not reponse or len(reponse) > 1000:
+        raise Refus('Écris ta réponse en 1000 caractères au maximum.')
+    Suggestion.objects.filter(pk=pk).update(reponse=reponse, reponse_vue=False, lu=True)
+
+
+def mes_suggestions(user, session):
+    moi = Q(session=session)
+    if user.is_authenticated:
+        moi |= Q(utilisateur=user.pk)
+    return Suggestion.objects.filter(moi)
+
+
+def reponse_attend(user, session):
+    return mes_suggestions(user, session).exclude(reponse='').filter(reponse_vue=False).exists()
 
 
 def suggestion_lue(pk):

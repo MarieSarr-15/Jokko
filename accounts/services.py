@@ -8,6 +8,7 @@ from django.db.models import Q
 from chat.models import Discussion, Message
 from games.models import Partie, PartieSolo
 from matching.models import FileAttente
+from moderation.models import Suggestion
 from mystere.models import MessageMystere
 
 from .models import Utilisateur
@@ -60,6 +61,7 @@ def fusionner(ancien, user):
             Message.objects.filter(discussion=pk, auteur_user=ancien).update(auteur_user=user)
             Partie.objects.filter(discussion=pk, lanceur_user=ancien).update(lanceur_user=user)
     PartieSolo.objects.filter(joueur_user=ancien).update(joueur_user=user)
+    Suggestion.objects.filter(utilisateur=ancien).update(utilisateur=user)
     FileAttente.objects.filter(utilisateur=ancien, statut__in=('en_attente', 'matched')).update(utilisateur=user)
     mysteres = MessageMystere.objects.exclude(Q(auteur=user) | Q(destinataire=user))
     for role in ('auteur', 'destinataire'):
