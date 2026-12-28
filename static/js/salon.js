@@ -39,14 +39,6 @@
     const tete = el('div', 'salon-tete');
     tete.appendChild(el('strong', '', m.moi ? `Toi · Inconnu ${m.numero}` : `Inconnu ${m.numero}`));
     tete.appendChild(el('small', '', m.heure));
-    if (!m.moi) {
-      const b = el('button', 'salon-signaler', '🚩');
-      b.type = 'button';
-      b.dataset.signaler = m.id;
-      b.title = 'Signaler ce message';
-      b.setAttribute('aria-label', `Signaler le message de Inconnu ${m.numero}`);
-      tete.appendChild(b);
-    }
     bulle.append(tete, el('div', '', m.contenu));
     liste.querySelector('.salon-vide')?.remove();
     liste.appendChild(bulle);
@@ -110,14 +102,6 @@
     enAttente = contenu;
   }
   $('salonForm').addEventListener('submit', (e) => { e.preventDefault(); ecrire(); });
-
-  liste.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-signaler]');
-    if (!b) return;
-    if (!window.confirm('Signaler ce message ?')) return;
-    const signaler = () => { b.disabled = fil.envoyer({ action: 'signaler', id: Number(b.dataset.signaler) }); };
-    if (cfg.connecte) signaler(); else avecPseudo(signaler);
-  });
 
   function ouvrirFil() {
     fil = window.JokkooFil({

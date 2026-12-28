@@ -24,7 +24,6 @@
       </form>
       <div class="d-flex flex-wrap gap-2 mt-3">
         <form method="post" action="{% url 'mystere:agir' recu.pk 'passer' %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">Passer</button></form>
-        <form method="post" action="{% url 'mystere:agir' recu.pk 'signaler' %}" onsubmit="return confirm('Signaler ce message ?')">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">🚩 Signaler</button></form>
       </div>
     </div>
   </div>
@@ -71,7 +70,6 @@
       <div class="d-flex flex-wrap gap-2">
         <form method="post" action="{% url 'mystere:agir' e.id 'discuter' %}">{% csrf_token %}<button class="btn btn-jk btn-sm">Discuter en privé</button></form>
         <form method="post" action="{% url 'mystere:agir' e.id 'refuser' %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">Non merci</button></form>
-        {% if e.envoye %}<form method="post" action="{% url 'mystere:agir' e.id 'signaler' %}" onsubmit="return confirm('Signaler cette réponse ?')">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">🚩 Signaler</button></form>{% endif %}
       </div>
       {% endif %}
     {% else %}
