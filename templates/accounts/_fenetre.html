@@ -2,8 +2,8 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content jk-modal compte-choix">
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
-      <h2 id="compteTitre">Connecte-toi pour jouer</h2>
-      <p>Les autres joueurs ne voient jamais ton email. On te donne un <strong>pseudo anonyme</strong> pour jouer, par exemple <strong class="pseudo-exemple">X15</strong></p>
+      <h2 id="compteTitre">Ton compte</h2>
+      <p>Ton mail sert seulement pour ton abonnement. Les autres ne le voient jamais.{% if user.is_authenticated %} Tu gardes ton pseudo <strong class="pseudo-exemple">{{ user.pseudonyme }}</strong>{% endif %}</p>
       <div class="compte-onglets">
         <button type="button" data-vers="inscription" aria-pressed="true">Je suis nouveau</button>
         <button type="button" data-vers="connexion" aria-pressed="false">J’ai déjà un compte</button>
@@ -15,7 +15,7 @@
         <label for="nouveauMdp">Choisis un mot de passe</label>
         <input class="form-control" id="nouveauMdp" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum">
         <p class="compte-erreur" role="alert"></p>
-        <button class="btn btn-jk" type="submit">Recevoir mon pseudo</button>
+        <button class="btn btn-jk" type="submit">Continuer</button>
       </form>
       <form method="post" action="{% url 'accounts:connexion' %}" data-vue="connexion" hidden>
         {% csrf_token %}

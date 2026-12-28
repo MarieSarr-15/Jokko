@@ -1,11 +1,39 @@
-/* Jokkoo — fenêtre de connexion : s'ouvre quand il faut un compte, puis reprend l'action demandée. */
+/* Jokkoo — le compte : un pseudo donné tout seul pour jouer, un mail seulement pour l'abonnement. */
 window.JokkooCompte = (function () {
+  const csrf = () => document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] || '';
+
+  // Le jeton de sécurité change quand le compte arrive, même dans un autre onglet : on prend toujours le dernier
+  document.addEventListener('submit', (e) => {
+    const f = e.target, jeton = f.querySelector('[name=csrfmiddlewaretoken]');
+    if (jeton && csrf()) jeton.value = csrf();
+    // Un double clic ne doit pas donner deux comptes
+    if (f.dataset.uneFois === undefined) return;
+    if (Date.now() - Number(f.dataset.uneFois || 0) < 2000) e.preventDefault();
+    else f.dataset.uneFois = Date.now();
+  }, true);
+
+  // Donne un pseudo à ce téléphone, sans rien demander, puis reprend l'action
+  let demande = false, enDepart = false;
+  window.addEventListener('beforeunload', () => { enDepart = true; });
+  async function pseudo(apres) {
+    if (demande) return;
+    demande = true;
+    try {
+      const r = await fetch(document.body.dataset.pseudo, { method: 'POST', headers: { 'X-CSRFToken': csrf() } });
+      if (!r.ok) throw new Error(r.status);
+      apres(await r.json());
+    } catch {
+      if (!enDepart) window.alert('Ça n’a pas marché. Vérifie ta connexion et réessaie.');
+    }
+    demande = false;
+  }
+
   const el = document.getElementById('compteModal');
-  if (!el) return { ouvrir: null }; // déjà connecté
+  if (!el) return { pseudo, csrf }; // il a déjà donné son mail
 
   const modal = bootstrap.Modal.getOrCreateInstance(el);
   const formulaires = [...el.querySelectorAll('form')];
-  let apres = null, annule = null, reussi = false;
+  let vue = 'inscription';
 
   function montrer(nom) {
     formulaires.forEach((f) => { f.hidden = f.dataset.vue !== nom; });
@@ -13,14 +41,7 @@ window.JokkooCompte = (function () {
     formulaires.find((f) => !f.hidden).querySelector('input:not([type=hidden])').focus();
   }
 
-  function ouvrir(options = {}) {
-    apres = options.apres || (() => location.reload());
-    annule = options.annule || null;
-    modal.show();
-  }
-
-  el.addEventListener('shown.bs.modal', () => montrer('inscription'));
-  el.addEventListener('hidden.bs.modal', () => { if (!reussi && annule) annule(); });
+  el.addEventListener('shown.bs.modal', () => montrer(vue));
   el.addEventListener('click', (e) => {
     const vers = e.target.closest('[data-vers]');
     if (vers) montrer(vers.dataset.vers);
@@ -37,11 +58,7 @@ window.JokkooCompte = (function () {
       });
       const data = await r.json();
       if (r.ok) {
-        reussi = true;
-        // Le jeton de sécurité change à la connexion : on le remplace partout
-        document.querySelectorAll('[name=csrfmiddlewaretoken]').forEach((i) => { i.value = data.csrf; });
-        modal.hide();
-        apres();
+        location.reload();
         return;
       }
       erreur.textContent = data.erreurs.join(' ');
@@ -51,14 +68,10 @@ window.JokkooCompte = (function () {
     bouton.disabled = false;
   }));
 
-  // Formulaires et boutons qui demandent un compte
-  document.querySelectorAll('form[data-compte]').forEach((f) => f.addEventListener('submit', (e) => {
-    if (reussi) return;
-    e.preventDefault();
-    const choix = e.submitter;
-    ouvrir({ apres: () => f.requestSubmit(choix) });
+  document.querySelectorAll('button[data-compte]').forEach((b) => b.addEventListener('click', () => {
+    vue = b.dataset.compte || 'inscription';
+    modal.show();
   }));
-  document.querySelectorAll('button[data-compte]').forEach((b) => b.addEventListener('click', () => ouvrir()));
 
-  return { ouvrir };
+  return { pseudo, csrf };
 })();

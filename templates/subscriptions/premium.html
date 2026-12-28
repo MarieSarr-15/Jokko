@@ -4,7 +4,7 @@
 <div class="container py-4">
   <div class="jk-panel mx-auto fade-up" style="max-width:560px;">
     {% include 'subscriptions/_offre.html' %}
-    {% if user.is_authenticated %}
+    {% if user.is_authenticated and not user.sans_mail or est_premium %}
       {% if est_premium %}
         <div class="alert alert-success mt-3">Premium actif 🎉</div>
         <a href="{% url 'games:liste' %}" class="btn btn-jk w-100">Voir tous les jeux</a>
@@ -24,8 +24,9 @@
         <div class="alert alert-warning mt-3 mb-0">Le paiement n’est pas encore disponible.</div>
       {% endif %}
     {% else %}
-      <p class="text-muted mt-3">Connecte-toi pour t’abonner ou retrouver ton Premium.</p>
-      <button type="button" class="btn btn-jk w-100" data-compte>Se connecter</button>
+      <p class="text-muted mt-3">Pour t’abonner, donne ton mail et choisis un mot de passe. Comme ça, tu retrouves ton abonnement même si tu changes de téléphone.</p>
+      <button type="button" class="btn btn-jk w-100" data-compte>S’abonner</button>
+      <button type="button" class="btn btn-jk-ghost w-100 mt-2" data-compte="connexion">J’ai déjà un compte</button>
     {% endif %}
   </div>
 </div>

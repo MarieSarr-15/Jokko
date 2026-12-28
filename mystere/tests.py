@@ -95,5 +95,6 @@ class MystereTests(TestCase):
         self.assertContains(r, 'attend quelqu’un')
         self.assertNotContains(r, 'secret')
         self.assertEqual(self.client.get('/mystere/etat/').json()['texte'], '')
+        # Il écrit sans mail : son téléphone reçoit un pseudo
         self.assertEqual(self.client.post('/mystere/envoyer/', {'contenu': 'x'}).status_code, 302)
-        self.assertEqual(MessageMystere.objects.count(), 1)
+        self.assertTrue(MessageMystere.objects.get(contenu='x').auteur.sans_mail)

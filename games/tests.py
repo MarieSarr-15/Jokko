@@ -406,9 +406,28 @@ class PartiesTests(TestCase):
         p.refresh_from_db()
         self.assertEqual(p.statut, 'invitation')
         self.assertEqual(services.repondre(d, None, 'g2', p.id, False).statut, 'refusee')
-        r = self.client.post(reverse('games:commencer_solo', args=['quiz-solo']))
-        self.assertRedirects(r, '/compte/connexion/?next=/jeux/')
-        self.assertFalse(PartieSolo.objects.exists())
+
+    def test_quitter_seul_perd_la_partie(self):
+        jeu = self.jeu('quiz-solo')
+        p = services.commencer_solo(jeu, self.membre, '')
+        self.assertEqual(services.commencer_solo(jeu, self.membre, ''), p)   # règles seulement : rien de perdu
+        self.assertEqual(services.parties_restantes(self.membre), 4)
+        services.jouer_solo(p.id, self.membre, '', {'type': 'pret'})
+        nouvelle = services.commencer_solo(jeu, self.membre, '')
+        self.assertNotEqual(nouvelle, p)
+        self.assertEqual(('annonce' in nouvelle.donnees, nouvelle.score), (True, 0))
+        self.assertEqual(services.parties_restantes(self.membre), 3)
+
+    def test_seul_sans_mail(self):
+        url = reverse('games:commencer_solo', args=['quiz-solo'])
+        for reste in (4, 3, 2, 1, 0):
+            r = self.client.post(url)
+            self.assertRedirects(r, reverse('games:partie_solo', args=[PartieSolo.objects.latest('id').pk]))
+            PartieSolo.objects.update(statut='terminee')
+            moi = PartieSolo.objects.latest('id').joueur_user
+            self.assertEqual((moi.sans_mail, services.parties_restantes(moi)), (True, reste))
+        self.assertEqual(PartieSolo.objects.values('joueur_user').distinct().count(), 1)
+        self.assertRedirects(self.client.post(url), reverse('subscriptions:premium'))
 
     @override_settings(PARTIES_GRATUITES_JOUR=99)
     def test_pseudo_jamais_envoye_a_l_autre(self):

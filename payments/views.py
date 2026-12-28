@@ -74,6 +74,8 @@ def declarer(request):
             return HttpResponse(status=400)
         messages.error(request, 'Numéro Wave incorrect. Exemple : 77 123 45 67.')
         return redirect('subscriptions:premium')
+    if request.user.sans_mail:
+        return HttpResponse(status=409) if fenetre else redirect('subscriptions:premium')
     manuel.declarer(request.user, telephone)
     if fenetre:
         return HttpResponse(status=204)

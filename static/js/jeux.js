@@ -1,5 +1,6 @@
 /* Jokkoo — affichage des jeux (à deux et seul). Le serveur reste seul juge des coups. */
 window.JokkooJeux = (function () {
+  const sons = window.JokkooSons;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const bouton = (texte, coup, classe = 'btn btn-jk btn-sm') =>
@@ -9,6 +10,7 @@ window.JokkooJeux = (function () {
   function creer(el, options) {
     const { envoyer, actionsFin = () => '' } = options;
     let signature = null;
+    let precedent = null; // dernière étape affichée, pour ne jouer chaque son qu'une fois
     let minuteurs = [];
 
     function arreter() {
@@ -16,7 +18,17 @@ window.JokkooJeux = (function () {
       minuteurs = [];
     }
 
+    const etatSon = () => (sons.estActif() ? ['🔊', 'Couper le son'] : ['🔇', 'Remettre le son']);
     el.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-son]');
+      if (s) {
+        sons.basculer();
+        const [image, nom] = etatSon();
+        s.textContent = image;
+        s.setAttribute('aria-label', nom);
+        s.title = nom;
+        return;
+      }
       const b = e.target.closest('[data-coup]');
       if (b && !b.disabled && (!b.dataset.confirme || window.confirm(b.dataset.confirme))) envoyer(JSON.parse(b.dataset.coup));
     });
@@ -294,7 +306,7 @@ window.JokkooJeux = (function () {
         carte.classList.add('ouverte');
         carte.setAttribute('aria-label', v.cartes[carte.dataset.i][1]);
         ouvertes.push(carte);
-        if (ouvertes.length < 2) return;
+        if (ouvertes.length < 2) { sons.jouer('carte'); return; }
         coups += 1;
         bilan.coups = coups;
         el.querySelector('#memInfo').textContent = `${coups} coup${coups > 1 ? 's' : ''}`;
@@ -302,6 +314,7 @@ window.JokkooJeux = (function () {
         ouvertes = [];
         if (v.cartes[a.dataset.i][0] === v.cartes[b.dataset.i][0]) {
           a.classList.add('trouvee'); b.classList.add('trouvee');
+          sons.jouer('bon');
           trouvees += 1;
           bilan.trouvees = trouvees;
           if (trouvees === v.cartes.length / 2) {
@@ -311,6 +324,7 @@ window.JokkooJeux = (function () {
             minuteurs.push(setInterval(gagner, 3000)); // répété si le réseau a coupé
           }
         } else {
+          sons.jouer('rate');
           bloque = true;
           setTimeout(() => {
             [a, b].forEach((c) => {
@@ -349,12 +363,30 @@ window.JokkooJeux = (function () {
       return `<div class="jeu-fin${v.moteur === 'compat' ? ' compat' : ''}"><p class="jeu-titre-fin">${esc(titre)}</p><p class="jeu-score-fin">${esc(detail)}</p></div>${reste}${promo}<div class="jeu-actions">${actionsFin(vue)}</div>`;
     }
 
+    function sonFin(v) {
+      if (['compat', 'preferes', 'aov'].includes(v.moteur)) return 'gagne'; // ni gagnant ni perdant
+      if (v.moteur === 'memory') return v.gagne ? 'gagne' : 'perdu';
+      if (v.moteur === 'mots') return Object.keys(v.trouves).length === v.mots.length ? 'gagne' : 'perdu';
+      if (v.solo) return v.score.moi >= 5 ? 'gagne' : 'perdu';
+      return { gagne: 'gagne', perdu: 'perdu', egalite: 'egalite' }[v.resultat];
+    }
+
+    function sonner(vue, v) {
+      const etape = `${vue.id}/${v.phase}/${v.index ?? ''}`, avant = precedent;
+      precedent = etape;
+      // Rien au premier affichage : une page rechargée ne rejoue pas le dernier son
+      if (avant === null || avant === etape) return;
+      if (v.phase === 'fini') sons.jouer(sonFin(v));
+      else if (v.phase === 'correction' && v.bonne != null) sons.jouer(v.ma_reponse === v.bonne ? 'bon' : 'rate');
+    }
+
     function afficher(vue) {
       const v = vue.etat;
       const { restant, restant_partie: _, ...stable } = v;
       const nouvelle = JSON.stringify([vue.id, stable]);
       if (nouvelle === signature) return; // rien de neuf : on garde la saisie en cours
       signature = nouvelle;
+      sonner(vue, v);
       // Un mot trouvé ne doit pas couper le glissé en cours
       if (v.moteur === 'mots' && v.phase === 'jeu' && el.querySelector('.mots')) { marquerMots(v); return; }
       if (v.moteur === 'pfc' && v.phase === 'choix' && el.querySelector(`.pfc-grille[data-numero="${v.numero}"]`)) { marquerPfc(v); return; }
@@ -364,7 +396,7 @@ window.JokkooJeux = (function () {
       const avance = v.total && v.phase !== 'fini' ? `<span>${v.index + 1}/${v.total}</span>`
         : v.moteur === 'morpion' && v.phase === 'jeu' ? '<strong id="morpionTemps"></strong>' : '';
       el.innerHTML = `<div class="jeu-entete"><strong>${esc(vue.jeu.icone)} ${esc(vue.jeu.nom)}</strong>
-        <span class="jeu-suivi">${score}${avance}</span></div><div class="jeu-corps"></div>`;
+        <span class="jeu-suivi">${score}${avance}<button type="button" class="jeu-son" data-son aria-label="${etatSon()[1]}" title="${etatSon()[1]}">${etatSon()[0]}</button></span></div><div class="jeu-corps"></div>`;
       const corps = el.querySelector('.jeu-corps');
       if (v.phase === 'annonce') { corps.innerHTML = annonce(v); }
       else if (v.phase === 'fini') { corps.innerHTML = fin(vue, v); if (v.moteur === 'mots') marquerMots(v); }
@@ -376,7 +408,7 @@ window.JokkooJeux = (function () {
       else { corps.innerHTML = question(v); lancerMinuteurs(v); }
     }
 
-    return { afficher, vider() { arreter(); signature = null; el.innerHTML = ''; } };
+    return { afficher, vider() { arreter(); signature = null; precedent = null; el.innerHTML = ''; } };
   }
 
   return { creer, esc };

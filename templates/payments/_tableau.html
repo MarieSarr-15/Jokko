@@ -11,8 +11,8 @@
 {% if vue == 'en_ligne' %}
 <h3 class="mt-4">En ligne maintenant</h3>
 <div class="jk-panel">
-  <div class="jk-ligne"><span>👤 Membres connectés</span><strong>{{ en_ligne.membres }}</strong></div>
-  <div class="jk-ligne"><span>🕶️ Inconnus sans compte</span><strong>{{ en_ligne.inconnus }}</strong></div>
+  <div class="jk-ligne"><span>👤 Membres avec mail</span><strong>{{ en_ligne.membres }}</strong></div>
+  <div class="jk-ligne"><span>🕶️ Inconnus sans mail</span><strong>{{ en_ligne.inconnus }}</strong></div>
 </div>
 <h3 class="mt-4">Ce qu’ils font</h3>
 <div class="jk-panel">
@@ -71,9 +71,10 @@
 </div>
 {% elif vue == 'membres' %}
 <h3 class="mt-4">Membres</h3>
+<p class="text-muted">{{ membres_mail }} avec un mail. Les autres jouent avec le pseudo donné par le site.</p>
 <div class="jk-panel">
       {% for m in liste_membres %}
-        <div class="jk-ligne"><strong>{{ m.pseudonyme }}{% if m.premium %} ⭐{% endif %}</strong><span>inscrit le {{ m.date_inscription|date:"d/m/Y" }}</span></div>
+        <div class="jk-ligne"><strong>{{ m.pseudonyme }}{% if m.premium %} ⭐{% endif %}</strong><span>{% if m.sans_mail %}sans mail, {% endif %}inscrit le {{ m.date_inscription|date:"d/m/Y" }}</span></div>
       {% empty %}<span class="text-muted">Aucun membre.</span>{% endfor %}
 </div>
 {% else %}

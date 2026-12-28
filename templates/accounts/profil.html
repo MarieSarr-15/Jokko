@@ -6,7 +6,7 @@
     <div class="col-lg-5">
       <div class="jk-panel">
         <h2>{{ user.pseudonyme }}</h2>
-        <p class="text-muted mb-2">C’est ton pseudo anonyme. Les autres joueurs ne voient jamais ton email.</p>
+        <p class="text-muted mb-2">C’est ton pseudo anonyme. {% if user.sans_mail %}Le site te reconnaît sur ce téléphone : tu n’as rien à faire.{% else %}Les autres joueurs ne voient jamais ton email.{% endif %}</p>
         <p>
           {% if user.is_superuser %}
             <span class="badge bg-secondary">Compte admin</span>
@@ -21,11 +21,11 @@
           {% if user.is_superuser %}
             <a href="{% url 'payments:tableau' %}" class="btn btn-jk btn-sm">Tableau de bord</a>
           {% endif %}
-          <a href="{% url 'accounts:mot_de_passe' %}" class="btn btn-jk-ghost btn-sm">Mot de passe</a>
+          {% if not user.sans_mail %}<a href="{% url 'accounts:mot_de_passe' %}" class="btn btn-jk-ghost btn-sm">Mot de passe</a>{% endif %}
           {% if not est_premium %}
             <a href="{% url 'subscriptions:premium' %}" class="btn btn-jk btn-sm">Passer Premium</a>
           {% endif %}
-          <a href="{% url 'accounts:deconnexion' %}" class="btn btn-jk-ghost btn-sm">Déconnexion</a>
+          {% if not user.sans_mail %}<a href="{% url 'accounts:deconnexion' %}" class="btn btn-jk-ghost btn-sm">Déconnexion</a>{% endif %}
         </div>
       </div>
     </div>

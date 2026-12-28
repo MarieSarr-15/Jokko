@@ -703,6 +703,9 @@ body::after {
 }
 .jeu-entete { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
 .jeu-suivi { display: flex; gap: 1rem; color: var(--jk-muted); font-variant-numeric: tabular-nums; }
+.jeu-suivi { align-items: center; }
+.jeu-son { width: 40px; height: 40px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,0.1); font-size: 1.1rem; line-height: 1; }
+.jeu-son:hover, .jeu-son:focus-visible { background: rgba(255,255,255,0.2); }
 .jeu-question { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.75rem; }
 .jeu-info { color: #c9d3ea; margin: 0.6rem 0; }
 .jeu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.75rem; }
@@ -940,3 +943,5 @@ footer.jk-footer {
 .suggestion-fleche { width: 20px; height: 20px; opacity: 0.8; transition: transform 0.2s ease; }
 .suggestion[open] .suggestion-fleche { transform: rotate(180deg); }
 .suggestion summary::-webkit-details-marker { display: none; }
+
+.lien-compte { background: none; border: 0; padding: 0.6rem; color: inherit; text-decoration: underline; }

@@ -3,10 +3,9 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
-from django.db import IntegrityError, transaction
 
 from .models import Utilisateur
-from .pseudos import nouveau_pseudo
+from .pseudos import enregistrer_avec_pseudo
 
 
 class InscriptionForm(forms.ModelForm):
@@ -44,15 +43,11 @@ class InscriptionForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password'])
-        for essai in range(5):
-            user.pseudonyme = user.username = nouveau_pseudo()
-            try:
-                with transaction.atomic():
-                    user.save()
-                return user
-            except IntegrityError:  # pseudo pris au même instant
-                if essai == 4:
-                    raise
+        if user.pk:  # il avait déjà son pseudo : il le garde
+            user.sans_mail = False
+            user.save(update_fields=['email', 'password', 'sans_mail'])
+            return user
+        return enregistrer_avec_pseudo(user)
 
 
 class ConnexionForm(AuthenticationForm):

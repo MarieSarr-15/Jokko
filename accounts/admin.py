@@ -6,8 +6,8 @@ from .models import Utilisateur
 
 @admin.register(Utilisateur)
 class UtilisateurAdmin(UserAdmin):
-    list_display = ('pseudonyme', 'email', 'is_guest', 'is_suspended', 'date_inscription', 'is_staff')
-    list_filter = ('is_suspended', 'is_guest', 'is_staff', 'is_active')
+    list_display = ('pseudonyme', 'email', 'sans_mail', 'is_suspended', 'date_inscription', 'is_staff')
+    list_filter = ('is_suspended', 'sans_mail', 'is_staff', 'is_active')
     search_fields = ('pseudonyme', 'email', 'username')
     ordering = ('-date_inscription',)
     fieldsets = UserAdmin.fieldsets + (

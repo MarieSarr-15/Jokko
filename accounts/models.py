@@ -9,6 +9,8 @@ class Utilisateur(AbstractUser):
 
     pseudonyme = models.CharField('Pseudonyme', max_length=50, unique=True)
     is_guest = models.BooleanField('Invité anonyme', default=False)
+    # Compte donné tout seul au téléphone : un pseudo, sans mail ni mot de passe
+    sans_mail = models.BooleanField('Sans mail', default=False)
     is_suspended = models.BooleanField('Suspendu', default=False)
     suspension_reason = models.TextField('Motif de suspension', blank=True)
     suspension_until = models.DateTimeField('Suspendu jusqu\'au', null=True, blank=True)

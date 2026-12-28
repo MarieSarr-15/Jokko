@@ -1,5 +1,4 @@
 """Vues comptes et page d'accueil."""
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -16,7 +15,9 @@ from subscriptions.models import Abonnement
 
 from . import presence
 from .forms import ConnexionForm, InscriptionForm, MotDePasseForm
-from .services import rattacher_invite
+from .membres import membre
+from .models import Utilisateur
+from .services import compte_du_telephone, fusionner, rattacher_invite
 
 
 def home(request):
@@ -29,11 +30,22 @@ def home(request):
 def signaler_presence(request):
     """Une page ouverte dit « je suis là ». Aucun nombre n'est renvoyé : seul l'admin les voit."""
     user = request.user
-    # Sans cookie, ce n'est pas une vraie page ouverte ; l'admin ne se compte pas
-    if settings.SESSION_COOKIE_NAME in request.COOKIES and not user.is_superuser:
-        membre = user.pk if user.is_authenticated and not user.is_guest else None
-        presence.signaler(membre, request.guest_id, request.POST.get('lieu', ''))
+    # Sans session, ce n'est pas une vraie page ouverte ; l'admin ne se compte pas
+    if 'guest_id' in request.session and not user.is_superuser:
+        presence.signaler(membre(user) and user.pk, request.guest_id, request.POST.get('lieu', ''),
+                          avec_mail=not getattr(user, 'sans_mail', False))
     return HttpResponse(status=204)
+
+
+@require_POST
+def donner_pseudo(request):
+    """Premier jeu à deux ou premier message : le téléphone reçoit son pseudo, sans formulaire."""
+    user = compte_du_telephone(request)
+    return JsonResponse({'pseudo': user.pseudonyme, 'id': user.pk})
+
+
+def _a_un_mail(user):
+    return user.is_authenticated and not user.sans_mail
 
 
 def _entrer(request, form, page, bienvenue):
@@ -41,8 +53,13 @@ def _entrer(request, form, page, bienvenue):
     fenetre = request.headers.get('X-Requested-With') == 'fetch'
     if request.method == 'POST' and form.is_valid():
         user = form.get_user() if hasattr(form, 'get_user') else form.save()
-        invite = request.guest_id
-        login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+        invite, ancien = request.guest_id, request.user if request.user.is_authenticated else None
+        if ancien and ancien.pk == user.pk:   # il vient d'ajouter son mail
+            update_session_auth_hash(request, user)
+        else:
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            if ancien:
+                fusionner(ancien, user)
         rattacher_invite(invite, user)
         if fenetre:
             return JsonResponse({'pseudo': user.pseudonyme, 'csrf': get_token(request)})
@@ -58,20 +75,24 @@ def _entrer(request, form, page, bienvenue):
 
 
 def inscription(request):
-    if request.user.is_authenticated:
+    if _a_un_mail(request.user):
         return redirect('accounts:profil')
-    return _entrer(request, InscriptionForm(request.POST or None), 'accounts/inscription.html',
+    moi = Utilisateur.objects.get(pk=request.user.pk) if request.user.is_authenticated else None
+    return _entrer(request, InscriptionForm(request.POST or None, instance=moi), 'accounts/inscription.html',
                    'Bienvenue ! Ton pseudo est {}.')
 
 
 def connexion(request):
-    if request.user.is_authenticated:
+    if _a_un_mail(request.user):
         return redirect('accounts:profil')
     return _entrer(request, ConnexionForm(request, data=request.POST or None),
                    'accounts/connexion.html', 'Content de te revoir, {} !')
 
 
 def deconnexion(request):
+    if request.user.is_authenticated and request.user.sans_mail:
+        messages.info(request, 'Ajoute d’abord ton mail, sinon tu perds ton pseudo.')
+        return redirect('accounts:profil')
     logout(request)
     messages.info(request, 'Tu es déconnecté.')
     return redirect('home')
@@ -91,6 +112,8 @@ def profil(request):
 
 @login_required
 def changer_mot_de_passe(request):
+    if request.user.sans_mail:
+        return redirect('accounts:inscription')
     if request.method == 'POST':
         form = MotDePasseForm(request.user, request.POST)
         if form.is_valid():

@@ -31,8 +31,8 @@
   {% elif attend %}
   <div class="jk-panel mystere-recu">
     <span class="mystere-enveloppe" aria-hidden="true">💌</span>
-    <p><strong>Un message mystère attend quelqu’un</strong><br>Connecte-toi pour le découvrir : c’est gratuit.</p>
-    <button type="button" class="btn btn-jk" data-compte>Se connecter</button>
+    <p><strong>Un message mystère attend quelqu’un</strong><br>C’est peut-être toi !</p>
+    <button type="button" class="btn btn-jk" data-decouvrir>Découvrir</button>
   </div>
   {% endif %}
 
@@ -42,7 +42,7 @@
     <p>🔒 Tu as envoyé tes {{ par_jour }} messages du jour. Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour en envoyer sans limite.</p>
     <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
     {% else %}
-    <form method="post" action="{% url 'mystere:envoyer' %}"{% if not user.is_authenticated %} data-compte{% endif %}>
+    <form method="post" action="{% url 'mystere:envoyer' %}" data-une-fois>
       {% csrf_token %}
       <textarea class="form-control mb-2" name="contenu" rows="3" maxlength="{{ longueur }}" required aria-label="Ton message mystère" placeholder="Quel est ton plus grand rêve ?"></textarea>
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -90,6 +90,7 @@
     document.querySelector('.mystere-ouvert').hidden = false;
     document.getElementById('reponse').focus();
   });
+  document.querySelector('[data-decouvrir]')?.addEventListener('click', () => JokkooCompte.pseudo(() => location.reload()));
   // La page se met à jour seule, mais jamais pendant que la personne écrit ou lit son message
   const version = "{{ version|default:'' }}";
   document.addEventListener('mystere', (e) => {

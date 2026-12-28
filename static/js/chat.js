@@ -114,8 +114,9 @@
   const inviter = (id) => {
     fermerListe();
     if (!cfg.monUserId) {
-      // La page se recharge après la connexion : on retient le jeu demandé
-      window.JokkooCompte.ouvrir({ apres: () => { sessionStorage.setItem('jeuVoulu', `${cfg.discussionId}:${id}`); location.reload(); } });
+      // La page se recharge avec le nouveau pseudo : on retient le jeu demandé
+      sessionStorage.setItem('jeuVoulu', `${cfg.discussionId}:${id}`);
+      window.JokkooCompte.pseudo(() => location.reload());
       return;
     }
     if (!envoyer({ action: 'invite_jeu', jeu_id: Number(id) })) patienter();
@@ -132,8 +133,9 @@
     invitation.hide();
     fermerListe();
     if (accepter && !cfg.monUserId) {
-      // L'invitation est réaffichée après la connexion, ou si la fenêtre est fermée
-      window.JokkooCompte.ouvrir({ annule: () => { if (invitationOuverte && !discussionFinie) invitation.show(); } });
+      // La page se recharge avec le nouveau pseudo : on entre alors tout de suite dans ce jeu
+      sessionStorage.setItem('jeuAccepte', partieId);
+      window.JokkooCompte.pseudo(() => location.reload());
       return;
     }
     envoyer({ action: 'repondre_jeu', partie_id: partieId, accepter });
@@ -155,6 +157,9 @@
       if (vue.lanceur) { ouvrirPanneau(`Invitation envoyée pour ${esc(nom)}. En attente…`, 'Annuler'); return; }
       if (nouvelle) fermerPanneau();
       partieId = vue.id;
+      const accepte = Number(sessionStorage.getItem('jeuAccepte')) === vue.id;
+      sessionStorage.removeItem('jeuAccepte');
+      if (accepte && cfg.monUserId) { envoyer({ action: 'repondre_jeu', partie_id: vue.id, accepter: true }); return; }
       $('jeuInviteTitre').textContent = nom;
       $('jeuInviteTexte').textContent = `Inconnu(e) te propose « ${vue.jeu.nom} ». Entre dans le jeu ?`;
       invitation.show();
@@ -240,7 +245,7 @@
       corps.append('audio', audioPret, 'audio');
       try {
         const r = await fetch(`/chat/${cfg.discussionId}/audio/`, {
-          method: 'POST', body: corps, headers: { 'X-CSRFToken': cfg.csrf },
+          method: 'POST', body: corps, headers: { 'X-CSRFToken': window.JokkooCompte.csrf() || cfg.csrf },
         });
         if (r.ok) annulerAudio();
         else erreurAudio((await r.json().catch(() => ({}))).erreur || 'L’audio n’a pas pu être envoyé.');
@@ -287,6 +292,7 @@
   function recevoir(data) {
     const moi = cEstMoi(data.auteur_user_id ?? data.user_id, data.auteur_guest || data.guest_id);
     if (data.type === 'pret') toutEstPret();
+    else if (data.type === 'recharger') location.reload(); // un pseudo vient d'être donné à ce téléphone
     else if (data.type === 'message') {
       const mien = moi && enRoute.get(data.cle);
       if (mien) { mien.div.classList.remove('en-route'); enRoute.delete(data.cle); }

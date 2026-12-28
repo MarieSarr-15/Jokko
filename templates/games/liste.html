@@ -19,7 +19,7 @@
   <div class="row g-3">
     {% for jeu in jeux_solo %}
     <div class="col-md-6 col-lg-3">
-      <form method="post" action="{% url 'games:commencer_solo' jeu.slug %}" class="jk-panel jk-game-card h-100"{% if not user.is_authenticated %} data-compte{% endif %}>
+      <form method="post" action="{% url 'games:commencer_solo' jeu.slug %}" class="jk-panel jk-game-card h-100" data-une-fois>
         {% csrf_token %}
         <div class="jk-game-icon" aria-hidden="true">{{ jeu.icone }}</div>
         <h3><span class="jk-game-name">{{ jeu.nom }}</span></h3>

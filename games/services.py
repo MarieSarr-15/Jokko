@@ -276,11 +276,13 @@ def parties_solo(user, guest_id):
 
 
 def commencer_solo(jeu, user, guest_id, niveau='facile'):
-    """Reprend la partie en cours du jour, ou en commence une nouvelle."""
+    """Commence une nouvelle partie. Une partie quittée est perdue : on repart de zéro."""
     _exiger_compte(user)
     miennes = parties_solo(user, guest_id).filter(jeu=jeu)
     du_jour = miennes.filter(cree_le__date=timezone.localdate())
     en_cours = du_jour.filter(statut='en_cours').first()
+    if en_cours and not en_cours.donnees.get('annonce'):   # déjà commencée, puis quittée
+        en_cours = None
     # Essais finis : même une partie quittée ne se rouvre pas (sauf double clic sur « Jouer »)
     if not en_cours or timezone.now() - en_cours.cree_le > timezone.timedelta(seconds=10):
         _verifier_limite(user)
@@ -289,6 +291,7 @@ def commencer_solo(jeu, user, guest_id, niveau='facile'):
     _verifier_limite(user)
     if niveau not in moteur.NIVEAUX:
         niveau = 'facile'
+    miennes.filter(statut='en_cours').update(statut='terminee', terminee_le=timezone.now())
     return PartieSolo.objects.create(
         jeu=jeu, donnees=_donnees(jeu, ['1'], miennes, niveau), **_identite_solo(user, guest_id))
 

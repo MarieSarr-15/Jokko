@@ -2,11 +2,11 @@
 import json
 
 from django.contrib import messages
-from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.views.decorators.http import require_POST
+
+from accounts.services import compte_du_telephone
 
 from . import moteur, services
 from .models import Jeu
@@ -24,12 +24,11 @@ def liste_jeux(request):
 @require_POST
 def commencer_solo(request, slug):
     jeu = get_object_or_404(Jeu.objects.exclude(moteur=''), slug=slug, est_actif=True, mode='solo')
+    user = compte_du_telephone(request)
     try:
         partie = services.commencer_solo(
-            jeu, request.user, request.guest_id, request.POST.get('niveau', 'facile'))
+            jeu, user, request.guest_id, request.POST.get('niveau', 'facile'))
     except services.JeuRefuse as refus:
-        if refus.connexion:
-            return redirect_to_login(reverse('games:liste'))
         messages.warning(request, refus.message)
         return redirect('subscriptions:premium' if refus.premium else 'games:liste')
     return redirect('games:partie_solo', partie_id=partie.pk)

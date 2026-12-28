@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container py-4">
   <div class="jk-panel jeu-solo" id="jeuZone"></div>
-  <form method="post" action="{% url 'games:commencer_solo' partie.jeu.slug %}" id="formRejouer"{% if not user.is_authenticated %} data-compte{% endif %}>
+  <form method="post" action="{% url 'games:commencer_solo' partie.jeu.slug %}" id="formRejouer" data-une-fois>
     {% csrf_token %}
     <input type="hidden" name="niveau" value="{{ vue.etat.niveau|default:'facile' }}">
   </form>
@@ -13,13 +13,19 @@
 {{ vue|json_script:"vuePartie" }}
 {% endblock %}
 {% block extra_js %}
-<script src="{% static 'js/jeux.js' %}?v=12"></script>
+<script src="{% static 'js/sons.js' %}?v=1"></script>
+<script src="{% static 'js/jeux.js' %}?v=13"></script>
 <script>
 (function () {
   let suite = Promise.resolve();
   const quitter = document.getElementById('quitterJeu');
+  let enJeu = false;
+  quitter.addEventListener('click', (e) => {
+    if (enJeu && !window.confirm('Quitter le jeu ? Cette partie est perdue, et tu recommenceras à zéro.')) e.preventDefault();
+  });
   const afficher = (vue) => {
     jeu.afficher(vue);
+    enJeu = !['annonce', 'fini'].includes(vue.etat.phase);
     quitter.textContent = vue.etat.phase === 'fini' ? 'Tous les jeux' : 'Quitter le jeu';
   };
   const jeu = JokkooJeux.creer(document.getElementById('jeuZone'), {
@@ -28,7 +34,7 @@
       try {
         const r = await fetch("{% url 'games:coup_solo' partie.id %}", {
           method: 'POST', body: JSON.stringify(coup),
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': JokkooCompte.csrf() || '{{ csrf_token }}' },
         });
         if (r.ok) afficher(await r.json());
       } catch { /* coupure réseau : le joueur peut recliquer */ }

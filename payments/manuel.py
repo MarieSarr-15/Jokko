@@ -37,9 +37,10 @@ def tableau():
         'nb_abonnes': abonnes.values('utilisateur').distinct().count(),
         'recu': recu,
         'membres': membres.count(),
+        'membres_mail': membres.filter(sans_mail=False).count(),
         'liste_membres': membres.annotate(premium=Exists(
             Abonnement.objects.filter(utilisateur=OuterRef('pk'), est_actif=True, date_fin__gte=timezone.now()),
-        )).order_by('-date_inscription')[:300],
+        )).order_by('sans_mail', '-date_inscription')[:300],
         'derniers': demandes().filter(
             statut__in=('confirme', 'echoue')).select_related('utilisateur').order_by('-cree_le')[:20],
     }

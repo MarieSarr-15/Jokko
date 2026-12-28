@@ -4,7 +4,7 @@
 <div class="container">
   <div class="jk-panel jk-form-box fade-up">
     <h2 class="text-center mb-1">Créer un compte</h2>
-    <p class="text-muted text-center mb-4">Les autres joueurs ne voient jamais ton email. On te donne un pseudo anonyme, par exemple X15.</p>
+    <p class="text-muted text-center mb-4">Ton mail sert seulement pour ton abonnement. Les autres ne le voient jamais.{% if user.is_authenticated %} Tu gardes ton pseudo {{ user.pseudonyme }}.{% endif %}</p>
     <form method="post">
       {% csrf_token %}
       {% for field in form %}
@@ -15,7 +15,7 @@
         </div>
       {% endfor %}
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-      <button class="btn btn-jk w-100" type="submit">Recevoir mon pseudo</button>
+      <button class="btn btn-jk w-100" type="submit">Continuer</button>
     </form>
     <p class="text-center text-muted mt-3 mb-0">Déjà un compte ? <a class="link-light fw-bold" href="{% url 'accounts:connexion' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">Se connecter</a></p>
   </div>

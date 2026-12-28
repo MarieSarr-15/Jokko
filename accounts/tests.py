@@ -80,6 +80,61 @@ class CompteTests(TestCase):
         self.assertIsNone(d.participant2_user)
 
 
+class SansMailTests(TestCase):
+    def setUp(self):
+        self.client.get('/')
+        self.client.post(reverse('accounts:pseudo'))
+        self.moi = Utilisateur.objects.get()
+
+    def test_pseudo_donne_une_seule_fois(self):
+        self.assertRegex(self.moi.pseudonyme, r'^[A-Z]\d{2,}$')
+        self.assertTrue(self.moi.sans_mail)
+        self.assertEqual(self.client.post(reverse('accounts:pseudo')).json()['id'], self.moi.pk)
+        self.assertEqual(Utilisateur.objects.count(), 1)
+        self.client.get('/')
+        self.assertGreater(self.client.session.get_expiry_age(), 300 * 24 * 3600)   # reconnu longtemps
+        self.assertRedirects(self.client.get(reverse('accounts:deconnexion')), reverse('accounts:profil'))
+        self.assertNotContains(self.client.get(reverse('accounts:profil')), 'Déconnexion')
+
+    def test_mail_seulement_pour_s_abonner(self):
+        premium, payer = reverse('subscriptions:premium'), reverse('payments:declarer')
+        self.assertContains(self.client.get(premium), 'donne ton mail')
+        self.client.post(payer, {'telephone': '771234567'})
+        self.assertFalse(self.moi.paiements.exists())
+        r = self.client.post(reverse('accounts:inscription'), {'email': 'a@example.com', 'password': MDP},
+                             headers={'X-Requested-With': 'fetch'})
+        self.assertEqual(r.json()['pseudo'], self.moi.pseudonyme)
+        u = Utilisateur.objects.get()
+        self.assertEqual((u.pk, u.email, u.sans_mail, u.check_password(MDP)), (self.moi.pk, 'a@example.com', False, True))
+        self.assertNotContains(self.client.get(premium), 'donne ton mail')
+        self.assertRedirects(self.client_class().post(
+            reverse('accounts:connexion'), {'username': 'a@example.com', 'password': MDP}), '/')
+
+    def test_retrouver_son_vrai_compte(self):
+        vrai = Utilisateur.objects.create_user('V1', 'v@example.com', MDP, pseudonyme='V1')
+        d = Discussion.objects.create(participant1_user=self.moi, participant2_guest='autre')
+        a_deux = Discussion.objects.create(participant1_user=self.moi, participant2_user=vrai)
+        Message.objects.create(discussion=d, auteur_user=self.moi, contenu='salut')
+        self.client.post(reverse('accounts:connexion'), {'username': 'v@example.com', 'password': MDP})
+        self.assertEqual(self.client.get('/').context['user'], vrai)
+        d.refresh_from_db()
+        a_deux.refresh_from_db()
+        self.assertEqual((d.participant1_user, d.messages.get().auteur_user), (vrai, vrai))
+        self.assertEqual(a_deux.participant1_user, self.moi)
+        self.moi.refresh_from_db()
+        self.assertFalse(self.moi.is_active)
+
+    def test_message_mystere_sans_mail(self):
+        c = self.client_class()
+        r = c.post(reverse('mystere:envoyer'), {'contenu': 'Ton rêve ?'})
+        self.assertRedirects(r, reverse('mystere:page'))
+        self.assertContains(self.client.get(reverse('mystere:page')), 'Tu as un message mystère')
+
+    def test_signal_en_retard_ne_change_pas_la_session(self):
+        r = self.client_class().post(reverse('accounts:presence'))
+        self.assertFalse(r.cookies)
+
+
 class PresenceTests(TestCase):
     def setUp(self):
         presence._vus.clear()
@@ -124,5 +179,5 @@ class PresenceTests(TestCase):
         self.client.force_login(Utilisateur.objects.create_superuser('c', pseudonyme='C1'))
         self.signal(self.client)                                   # l'admin ne se compte pas
         r = self.client.get(url)
-        self.assertContains(r, 'Inconnus sans compte')
+        self.assertContains(r, 'Inconnus sans mail')
         self.assertEqual((r.context['en_ligne']['total'], r.context['en_ligne']['discussion']), (1, 1))

@@ -7,6 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.membres import Refus, membre
+from accounts.services import compte_du_telephone
 from moderation.services import signaler_mystere
 
 from . import services
@@ -37,11 +38,10 @@ def _refuse(request, refus):
     return redirect('subscriptions:premium' if refus.premium else 'mystere:page')
 
 
-@login_required
 @require_POST
 def envoyer(request):
     try:
-        services.envoyer(request.user, request.POST.get('contenu'))
+        services.envoyer(compte_du_telephone(request), request.POST.get('contenu'))
     except Refus as refus:
         return _refuse(request, refus)
     messages.success(request, '💌 C’est parti ! Ton message voyage vers un inconnu.')

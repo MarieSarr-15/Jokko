@@ -112,6 +112,10 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def system_event(self, event):
         await self.envoyer('systeme', event=event['event'])
 
+    async def compte_event(self, event):
+        if event['guest_id'] == self.guest_id and not (self.user and self.user.is_authenticated):
+            await self.envoyer('recharger')
+
     async def jeu_event(self, event):
         # Chaque joueur calcule sa propre vue : les réponses de l'autre restent cachées
         vue = await self.vue_partie(event['partie_id'])
