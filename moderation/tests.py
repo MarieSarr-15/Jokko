@@ -24,7 +24,9 @@ class SuggestionTests(TestCase):
         self.client.force_login(Utilisateur.objects.create_superuser('c', pseudonyme='C'))
         self.assertContains(self.client.get(page), 'idée 2 &lt;b&gt;')
         self.assertRedirects(self.client.post(lue), page)
-        self.assertNotContains(self.client.get(page), 'idée 2')
+        r = self.client.get(page)                                # lue, mais toujours dans la liste
+        self.assertContains(r, 'idée 2')
+        self.assertEqual((r.context['nouvelles'], r.context['suggestions'][2]), (2, s))
 
     def test_repondre(self):
         annonce, reponses = 'On a répondu', reverse('moderation:reponses')
@@ -41,10 +43,12 @@ class SuggestionTests(TestCase):
         chef.post(url, {'reponse': ' '})
         self.assertContains(chef.get(page), 'plus de jeux')
         self.assertRedirects(chef.post(url, {'reponse': 'Bientôt <b>'}), page)
-        self.assertNotContains(chef.get(page), 'plus de jeux')
+        self.assertContains(chef.get(page), '✅ Répondu')
         autre = self.client_class()
         self.assertNotContains(autre.get('/'), annonce)
         self.assertNotContains(autre.get(reponses), 'Bientôt')
         self.assertContains(self.client.get('/jeux/'), annonce)
         self.assertContains(self.client.get(reponses), 'Bientôt &lt;b&gt;')
         self.assertNotContains(self.client.get('/'), annonce)              # vu
+        chef.post(url, {'reponse': 'C’est fait !'})                        # réponse changée : il est prévenu
+        self.assertContains(self.client.get('/'), annonce)

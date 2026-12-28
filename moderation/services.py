@@ -83,7 +83,12 @@ def suggerer(session, contenu):
 
 
 def suggestions():
-    return Suggestion.objects.filter(lu=False)
+    """Toutes les suggestions, les nouvelles d'abord."""
+    return Suggestion.objects.order_by('lu', '-id')[:200]
+
+
+def nouvelles_suggestions():
+    return Suggestion.objects.filter(lu=False).count()
 
 
 def repondre_suggestion(pk, reponse):

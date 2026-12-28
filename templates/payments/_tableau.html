@@ -4,7 +4,7 @@
   <a class="jk-panel{% if vue == 'abonnes' %} actif{% endif %}" href="?vue=abonnes"{% if vue == 'abonnes' %} aria-current="page"{% endif %}><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></a>
   <a class="jk-panel{% if vue == 'paiements' %} actif{% endif %}" href="?vue=paiements"{% if vue == 'paiements' %} aria-current="page"{% endif %}><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></a>
   <a class="jk-panel{% if vue == 'membres' %} actif{% endif %}" href="?vue=membres"{% if vue == 'membres' %} aria-current="page"{% endif %}><span>👥 Membres</span><strong>{{ membres }}</strong></a>
-  <a class="jk-panel{% if vue == 'suggestions' %} actif{% endif %}" href="?vue=suggestions"{% if vue == 'suggestions' %} aria-current="page"{% endif %}><span>💡 Suggestions</span><strong>{{ suggestions|length }}</strong></a>
+  <a class="jk-panel{% if vue == 'suggestions' %} actif{% endif %}" href="?vue=suggestions"{% if vue == 'suggestions' %} aria-current="page"{% endif %}><span>💡 Suggestions</span><strong>{{ nouvelles }}</strong></a>
 </nav>
 
 {% if vue == 'en_ligne' %}
@@ -25,16 +25,22 @@
 <h3 class="mt-4">Suggestions</h3>
 {% for s in suggestions %}
   <div class="jk-panel mb-3">
-    <span class="text-muted">{{ s.cree_le|date:"d/m/Y à H:i" }}</span>
+    <div class="d-flex justify-content-between align-items-center gap-2">
+      <span class="text-muted">{{ s.cree_le|date:"d/m/Y à H:i" }}</span>
+      <span class="badge {% if s.reponse %}bg-success{% elif s.lu %}bg-secondary{% else %}badge-premium{% endif %}">{% if s.reponse %}✅ Répondu{% elif s.lu %}Lu{% else %}Nouveau{% endif %}</span>
+    </div>
     <blockquote class="signale">{{ s.contenu }}</blockquote>
+    {% if s.reponse %}
+    <p class="mb-2"><small class="text-muted">Ta réponse{% if s.reponse_vue %} (déjà vue){% endif %} :</small><br>{{ s.reponse|linebreaksbr }}</p>
+    {% endif %}
     <form method="post" action="{% url 'moderation:repondre_suggestion' s.pk %}">
       {% csrf_token %}
-      <textarea class="form-control mb-2" name="reponse" rows="2" maxlength="1000" required aria-label="Ta réponse" placeholder="Écris ta réponse…"></textarea>
-      <button class="btn btn-jk btn-sm">Répondre</button>
-      <button class="btn btn-jk-ghost btn-sm" formaction="{% url 'moderation:suggestion_lue' s.pk %}" formnovalidate>C’est lu, sans répondre</button>
+      <textarea class="form-control mb-2" name="reponse" rows="2" maxlength="1000" required aria-label="Ta réponse" placeholder="{% if s.reponse %}Écris ici pour changer ta réponse…{% else %}Écris ta réponse…{% endif %}"></textarea>
+      <button class="btn btn-jk btn-sm">{% if s.reponse %}Changer ma réponse{% else %}Répondre{% endif %}</button>
+      {% if not s.lu %}<button class="btn btn-jk-ghost btn-sm" formaction="{% url 'moderation:suggestion_lue' s.pk %}" formnovalidate>Marquer comme lu</button>{% endif %}
     </form>
   </div>
-{% empty %}<div class="jk-panel text-center">Aucune nouvelle suggestion</div>{% endfor %}
+{% empty %}<div class="jk-panel text-center">Aucune suggestion pour le moment</div>{% endfor %}
 {% elif vue == 'abonnes' %}
 <h3 class="mt-4">Abonnés Premium</h3>
 <div class="jk-panel">

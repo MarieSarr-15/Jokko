@@ -116,7 +116,7 @@ def tableau(request):
     return render(request, page, {
         **manuel.tableau(), 'en_ligne': presence.compter(), 'vue': vue,
         'bloques': moderation.bloques(),
-        'suggestions': moderation.suggestions()})
+        'suggestions': moderation.suggestions(), 'nouvelles': moderation.nouvelles_suggestions()})
 
 
 @login_required
