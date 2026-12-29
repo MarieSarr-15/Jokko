@@ -336,7 +336,7 @@ class PartiesTests(TestCase):
             self.assertEqual(p.statut, 'refusee')
             moi, lui = services.vue_partie(p, self.membre, ''), services.vue_partie(p, c3, '')
             self.assertEqual((moi['epuise'], lui['epuise']), ('moi', 'autre'))
-            self.assertIn('600 FCFA', moi['message'])
+            self.assertIn('à partir de 100 FCFA', moi['message'])
             self.assertIn('ne peut plus jouer', lui['message'])
         self.assertEqual(restantes(), [0, 4, None])
         vieillir(Partie, days=1)

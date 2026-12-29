@@ -45,7 +45,7 @@
 <h3 class="mt-4">Abonnés Premium</h3>
 <div class="jk-panel">
 {% for a in abonnes %}
-        <div class="jk-ligne"><strong>{{ a.utilisateur.pseudonyme }}</strong><span>jusqu’au {{ a.date_fin|date:"d/m/Y" }}</span></div>
+        <div class="jk-ligne"><strong>{{ a.utilisateur.pseudonyme }}</strong><span>jusqu’au {{ a.date_fin|date:"d/m/Y à H:i" }}</span></div>
       {% empty %}<span class="text-muted">Aucun abonné.</span>{% endfor %}
 </div>
 {% elif vue == 'paiements' %}
@@ -53,7 +53,7 @@
 <div class="jk-panel">
 {% for p in derniers %}
         <div class="jk-ligne"><div><strong>{{ p.utilisateur.pseudonyme }}</strong> <span class="text-muted">{{ p.metadata.telephone }}</span><br><small class="text-muted">{{ p.cree_le|date:"d/m/Y à H:i" }}</small></div>
-        <div class="text-end">{{ p.montant }} FCFA<br><small>{% if p.statut == 'confirme' %}✅ accepté{% else %}❌ refusé{% endif %}</small></div></div>
+        <div class="text-end">{{ p.montant }} FCFA · {{ p.offre.nom }}<br><small>{% if p.statut == 'confirme' %}✅ accepté{% else %}❌ refusé{% endif %}</small></div></div>
       {% empty %}<span class="text-muted">Aucun paiement.</span>{% endfor %}
 </div>
 {% elif vue == 'membres' %}
@@ -82,7 +82,7 @@
       <span class="badge {% if p.metadata.dit_paye %}bg-success{% else %}bg-secondary{% endif %}">{% if p.metadata.dit_paye %}✅ dit avoir payé{% else %}⏳ a ouvert Wave{% endif %}</span>
     </div>
     <p class="fs-4 fw-bold mb-1">{{ p.metadata.telephone }}</p>
-    <p class="mb-3">{{ p.montant }} FCFA <span class="text-muted">— {{ p.cree_le|date:"d/m/Y à H:i" }}</span></p>
+    <p class="mb-3"><strong>{{ p.montant }} FCFA — {{ p.offre.nom }}</strong> <span class="text-muted">— {{ p.cree_le|date:"d/m/Y à H:i" }}</span></p>
     <form method="post" action="{% url 'payments:decider' p.reference %}" class="d-flex gap-2">
       {% csrf_token %}
       <button class="btn btn-jk flex-fill" name="choix" value="accepter"

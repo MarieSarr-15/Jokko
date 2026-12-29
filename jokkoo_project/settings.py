@@ -150,11 +150,14 @@ LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
 
 # Premium
-PREMIUM_PRIX_FCFA = 600
-PREMIUM_DUREE_JOURS = 30
+PREMIUM_OFFRES = {
+    'jour': {'prix': 100, 'jours': 1, 'nom': '1 jour'},
+    'semaine': {'prix': 300, 'jours': 7, 'nom': '1 semaine'},
+    'mois': {'prix': 600, 'jours': 30, 'nom': '1 mois'},
+}
 PARTIES_GRATUITES_JOUR = 5   # sans Premium, tous les jeux ensemble
 MYSTERES_JOUR = 2            # sans Premium : messages mystère
-SALON_MESSAGES_JOUR = 10     # sans Premium : messages écrits dans les salons ouverts
+SALON_MESSAGES_JOUR = 10     # sans Premium : messages écrits dans tous les salons
 
 # Paiement à la main : lien Wave Business, validé sur /paiements/tableau-de-bord/
 # PAIEMENT_MANUEL=False dans .env pour repasser au paiement automatique (SasPay)

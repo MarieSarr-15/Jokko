@@ -36,7 +36,7 @@ class PaiementService:
         """Crée le paiement chez SasPay. `url_retour(reference)` donne l'adresse de retour."""
         paiement = Paiement.objects.create(
             utilisateur=utilisateur,
-            montant=settings.PREMIUM_PRIX_FCFA,
+            montant=settings.PREMIUM_OFFRES['mois']['prix'],
             methode='wave',
             metadata={'mode': 'test' if saspay.est_test() else 'live'},
         )
@@ -96,7 +96,7 @@ class PaiementService:
 
     @staticmethod
     def confirmer(paiement):
-        """Active Premium une seule fois ; les jours restants sont gardés."""
+        """Active Premium une seule fois ; le temps restant est gardé."""
         with transaction.atomic():
             paiement = Paiement.objects.select_for_update().get(pk=paiement.pk)
             if paiement.statut == 'confirme':
@@ -109,7 +109,7 @@ class PaiementService:
             paiement.abonnement = Abonnement.objects.create(
                 utilisateur=paiement.utilisateur,
                 date_debut=now,
-                date_fin=depart + timedelta(days=settings.PREMIUM_DUREE_JOURS),
+                date_fin=depart + timedelta(days=paiement.offre['jours']),
                 montant=paiement.montant,
             )
             paiement.statut = 'confirme'

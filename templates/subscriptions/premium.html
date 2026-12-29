@@ -3,10 +3,11 @@
 {% block content %}
 <div class="container py-4">
   <div class="jk-panel mx-auto fade-up" style="max-width:560px;">
+    {% if premium_fini %}<div class="alert alert-info text-center">Ton Premium est terminé. Tu peux le reprendre ici 👇</div>{% endif %}
     {% include 'subscriptions/_offre.html' %}
     {% if user.is_authenticated and not user.sans_mail or est_premium %}
       {% if est_premium %}
-        <div class="alert alert-success mt-3">Premium actif 🎉</div>
+        <div class="alert alert-success mt-3">Premium actif 🎉{% if abo %}<br><small>jusqu’au {{ abo.date_fin|date:"d/m/Y à H:i" }}</small>{% endif %}</div>
         <a href="{% url 'games:liste' %}" class="btn btn-jk w-100">Voir tous les jeux</a>
       {% elif manuel %}
         {% include 'payments/_manuel.html' %}

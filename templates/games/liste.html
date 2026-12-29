@@ -5,7 +5,7 @@
   {% if not est_premium %}
   <div class="jk-panel jk-essais" role="status">
     {% if restantes == 0 %}
-    <p><strong>🔒 Tu as déjà joué {{ parties_gratuites }} fois aujourd’hui.</strong><br>Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour jouer sans limite.</p>
+    <p><strong>🔒 Tu as déjà joué {{ parties_gratuites }} fois aujourd’hui.</strong><br>Reviens demain, ou prends Premium, à partir de {{ offre_jour.prix }} FCFA, pour jouer sans limite.</p>
     <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
     {% elif restantes < parties_gratuites %}
     <p><strong>🎮 Tu peux encore jouer {{ restantes }} fois aujourd’hui</strong><br>Choisis les jeux que tu veux, individuels ou à deux.</p>

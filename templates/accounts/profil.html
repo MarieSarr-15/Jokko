@@ -12,7 +12,7 @@
             <span class="badge bg-secondary">Compte admin</span>
           {% elif est_premium %}
             <span class="badge badge-premium">Premium actif</span>
-            {% if abo %}<span class="text-muted ms-2">jusqu’au {{ abo.date_fin|date:"d/m/Y" }} ({{ abo.jours_restants }} j.)</span>{% endif %}
+            {% if abo %}<span class="text-muted ms-2">jusqu’au {{ abo.date_fin|date:"d/m/Y à H:i" }}</span>{% endif %}
           {% else %}
             <span class="badge bg-secondary">Compte gratuit</span>
           {% endif %}

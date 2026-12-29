@@ -5,7 +5,7 @@ from django.utils import timezone
 
 
 class Abonnement(models.Model):
-    """Abonnement Premium Jokkoo (30 jours)."""
+    """Abonnement Premium Jokkoo (un jour, une semaine ou un mois)."""
 
     utilisateur = models.ForeignKey(
         settings.AUTH_USER_MODEL,

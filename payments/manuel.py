@@ -11,8 +11,8 @@ from .models import Paiement
 from .services import PaiementService
 
 
-def lien_wave():
-    return f'{settings.WAVE_LIEN}?amount={settings.PREMIUM_PRIX_FCFA}'
+def lien_wave(montant):
+    return f'{settings.WAVE_LIEN}?amount={montant}'
 
 
 def demandes():
@@ -50,15 +50,19 @@ def derniere(utilisateur):
     return demandes().filter(utilisateur=utilisateur).order_by('-cree_le').first()
 
 
-def declarer(utilisateur, telephone):
-    """Le client donne son numéro et ouvre Wave : une seule demande en attente par personne (le numéro peut être corrigé)."""
+def declarer(utilisateur, telephone, offre=None):
+    """Le client donne son numéro et ouvre Wave : une seule demande en attente par personne (le numéro et l'offre peuvent être corrigés)."""
     with transaction.atomic():
         Utilisateur.objects.select_for_update().get(pk=utilisateur.pk)
         paiement = demandes().filter(utilisateur=utilisateur, statut='en_attente').first()
         if paiement is None:
-            paiement = Paiement(
-                utilisateur=utilisateur, montant=settings.PREMIUM_PRIX_FCFA, methode='wave')
+            paiement = Paiement(utilisateur=utilisateur, methode='wave')
+            offre = offre if offre in settings.PREMIUM_OFFRES else 'mois'
         paiement.metadata = {**paiement.metadata, 'mode': 'manuel', 'telephone': telephone}
+        # Une fois payé, l'offre ne change plus
+        if offre in settings.PREMIUM_OFFRES and not paiement.metadata.get('dit_paye'):
+            paiement.metadata['offre'] = offre
+            paiement.montant = settings.PREMIUM_OFFRES[offre]['prix']
         paiement.save()
     return paiement
 

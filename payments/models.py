@@ -49,6 +49,11 @@ class Paiement(models.Model):
     def __str__(self):
         return f'{self.reference} — {self.montant} FCFA ({self.get_statut_display()})'
 
+    @property
+    def offre(self):
+        # Les demandes d'avant le choix étaient toutes pour un mois
+        return settings.PREMIUM_OFFRES.get(self.metadata.get('offre')) or settings.PREMIUM_OFFRES['mois']
+
     def save(self, *args, **kwargs):
         if not self.reference:
             self.reference = f'JKO-{uuid.uuid4().hex[:12].upper()}'

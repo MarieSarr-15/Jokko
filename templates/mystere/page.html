@@ -38,7 +38,7 @@
   <div class="jk-panel mt-3">
     <h3>Envoyer un message mystère</h3>
     {% if restants == 0 %}
-    <p>🔒 Tu as envoyé tes {{ par_jour }} messages du jour. Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour en envoyer sans limite.</p>
+    <p>🔒 Tu as envoyé tes {{ par_jour }} messages du jour. Reviens demain, ou prends Premium, à partir de {{ offre_jour.prix }} FCFA, pour en envoyer sans limite.</p>
     <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
     {% else %}
     <form method="post" action="{% url 'mystere:envoyer' %}" data-une-fois>

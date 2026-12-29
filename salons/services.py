@@ -1,4 +1,4 @@
-"""Règles des salons : qui entre, qui écrit, et combien de personnes sont là."""
+"""Règles des salons : qui écrit, et combien de personnes sont là."""
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
@@ -14,14 +14,14 @@ from .models import MessageSalon, Participant
 LONGUEUR = 500
 HISTORIQUE = 50
 
-# code : (icône, nom, description, réservé aux abonnés)
+# code : (icône, nom, description)
 SALONS = {
-    'amitie': ('🤝', 'Amitié', 'Fais connaissance et parle de tout.', False),
-    'humour': ('😂', 'Humour', 'Blagues, histoires drôles et rigolade.', False),
-    'amour': ('❤️', 'Amour', 'Parle de tes sentiments et demande conseil.', True),
-    'etudes': ('📚', 'Études', 'Cours, examens et orientation : on s’entraide.', True),
-    'divertissement': ('🎬', 'Divertissement', 'Musique, films, séries et football.', True),
-    'debats': ('🔥', 'Débats', 'Donne ton avis et défends tes idées.', True),
+    'amitie': ('🤝', 'Amitié', 'Fais connaissance et parle de tout.'),
+    'humour': ('😂', 'Humour', 'Blagues, histoires drôles et rigolade.'),
+    'amour': ('❤️', 'Amour', 'Parle de tes sentiments et demande conseil.'),
+    'etudes': ('📚', 'Études', 'Cours, examens et orientation : on s’entraide.'),
+    'divertissement': ('🎬', 'Divertissement', 'Musique, films, séries et football.'),
+    'debats': ('🔥', 'Débats', 'Donne ton avis et défends tes idées.'),
 }
 
 # Personnes présentes, gardées en mémoire : le site tourne sur un seul serveur
@@ -49,13 +49,14 @@ def abonne(user):
 
 
 def salon(code):
-    icone, nom, description, premium = SALONS[code]
+    icone, nom, description = SALONS[code]
     return {'code': code, 'icone': icone, 'nom': nom, 'description': description,
-            'premium': premium, 'nombre': nombre(code)}
+            'nombre': nombre(code)}
 
 
-def peut_entrer(code, user):
-    return code in SALONS and (not SALONS[code][3] or abonne(user))
+def liste():
+    """Les salons où il y a du monde d'abord, pour que les gens se retrouvent."""
+    return sorted((salon(code) for code in SALONS), key=lambda s: -s['nombre'])
 
 
 def restants(user):
@@ -88,8 +89,6 @@ def ecrire(code, user, contenu):
     if not contenu or len(contenu) > LONGUEUR:
         raise Refus(f'Écris un message de {LONGUEUR} caractères au maximum.')
     user = exiger_membre(user)
-    if not peut_entrer(code, user):
-        raise Refus('Ce salon est réservé aux abonnés.', premium=True)
     with transaction.atomic():
         # Verrou : deux messages au même moment ne peuvent pas dépasser la limite
         Utilisateur.objects.select_for_update().get(pk=user.pk)

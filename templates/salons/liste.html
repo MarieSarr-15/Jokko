@@ -7,26 +7,22 @@
   {% if not est_premium %}
   <div class="jk-panel jk-essais" role="status">
     {% if restants == 0 %}
-    <p><strong>🔒 Tu as écrit tes {{ par_jour }} messages du jour.</strong><br>Tu peux toujours lire. Reviens demain, ou prends un abonnement à {{ premium_prix }} FCFA par mois pour écrire sans limite.</p>
+    <p><strong>🔒 Tu as écrit tes {{ par_jour }} messages du jour.</strong><br>Tu peux toujours lire. Reviens demain, ou prends Premium, à partir de {{ offre_jour.prix }} FCFA, pour écrire sans limite.</p>
     <a class="btn btn-jk" href="{% url 'subscriptions:premium' %}">S’abonner</a>
     {% else %}
-    <p><strong>💬 Sans abonnement : 2 salons ouverts et {{ par_jour }} messages par jour</strong><br>{% if restants < par_jour %}Il t’en reste {{ restants }} aujourd’hui. {% endif %}Avec l’abonnement, tu as les 6 salons et tu écris sans limite.</p>
+    <p><strong>💬 Sans abonnement : {{ par_jour }} messages par jour en tout</strong><br>{% if restants < par_jour %}Il t’en reste {{ restants }} aujourd’hui. {% endif %}Avec l’abonnement, tu écris sans limite.</p>
     {% endif %}
   </div>
   {% endif %}
   <div class="row g-3">
     {% for s in salons %}
     <div class="col-md-6 col-lg-4">
-      <div class="jk-panel jk-game-card h-100{% if s.premium and not est_premium %} verrouille{% endif %}">
+      <div class="jk-panel jk-game-card h-100">
         <div class="jk-game-icon" aria-hidden="true">{{ s.icone }}</div>
         <h3><span class="jk-game-name">{{ s.nom }}</span></h3>
         <p class="text-muted">{{ s.description }}</p>
         <span class="salon-monde{% if s.nombre %} actif{% endif %}">{% if s.nombre %}{{ s.nombre }} personne{{ s.nombre|pluralize }} en ce moment{% else %}Personne en ce moment{% endif %}</span>
-        {% if s.premium and not est_premium %}
-        <a href="{% url 'subscriptions:premium' %}" class="btn btn-jk-ghost btn-sm mt-2 stretched-link">🔒 Réservé aux abonnés</a>
-        {% else %}
         <a href="{% url 'salons:salon' s.code %}" class="btn btn-jk btn-sm mt-2 stretched-link">Entrer</a>
-        {% endif %}
       </div>
     </div>
     {% endfor %}

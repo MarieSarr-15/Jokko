@@ -8,7 +8,7 @@
       <small>La nuit, ça peut prendre plus de temps.</small>
     </div>
   {% else %}
-    <p class="mt-4 mb-2 text-center">Tu as payé {{ demande.montant }} FCFA dans Wave ?</p>
+    <p class="mt-4 mb-2 text-center">Tu as payé {{ demande.montant }} FCFA ({{ demande.offre.nom }}) dans Wave ?</p>
     <form method="post" action="{% url 'payments:jai_paye' %}">
       {% csrf_token %}
       <button class="btn btn-jk w-100" type="submit">J’ai payé</button>
@@ -16,12 +16,21 @@
     <a class="btn jk-wave w-100 mt-2" href="{{ lien_wave }}" target="_blank" rel="noopener"><img src="{% static 'img/wave.png' %}" alt="" width="40" height="40"><span>Pas encore ? Ouvrir Wave</span></a>
   {% endif %}
   <details class="mt-3">
-    <summary class="small text-muted">Numéro Wave : {{ demande.metadata.telephone }} — corriger</summary>
-    <form method="post" action="{% url 'payments:declarer' %}" class="d-flex gap-2 mt-2">
+    <summary class="small text-muted">Numéro Wave : {{ demande.metadata.telephone }} — corriger{% if not demande.metadata.dit_paye %} ou changer d’offre{% endif %}</summary>
+    <form method="post" action="{% url 'payments:declarer' %}" class="mt-2">
       {% csrf_token %}
       <input type="hidden" name="corriger" value="1">
-      <input class="form-control" name="telephone" type="tel" inputmode="tel" aria-label="Numéro Wave" placeholder="77 123 45 67" maxlength="20" required>
+      {% if not demande.metadata.dit_paye %}
+      <div class="offres offres-choix">
+        {% for o in offres %}
+        <label class="offre"><input type="radio" name="offre" value="{{ o.code }}" data-prix="{{ o.prix }}" data-lien="{{ o.lien }}"{% if o.prix == demande.montant %} checked{% endif %}><strong>{{ o.prix }} FCFA</strong><span>{{ o.nom }}</span></label>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="d-flex gap-2">
+      <input class="form-control" name="telephone" type="tel" inputmode="tel" aria-label="Numéro Wave" placeholder="77 123 45 67" maxlength="20" value="{{ demande.metadata.telephone }}" required>
       <button class="btn btn-jk-ghost" type="submit">Corriger</button>
+      </div>
     </form>
   </details>
   <script>
@@ -38,7 +47,13 @@
   {% endif %}
   <form method="post" action="{% url 'payments:declarer' %}" class="mt-4" id="payer-wave">
     {% csrf_token %}
-    <label class="form-label" for="telephone">Ton numéro Wave</label>
+    <p class="form-label mb-2">Choisis ton offre</p>
+      <div class="offres offres-choix">
+        {% for o in offres %}
+        <label class="offre"><input type="radio" name="offre" value="{{ o.code }}" data-prix="{{ o.prix }}" data-lien="{{ o.lien }}"{% if o.code == 'mois' %} checked{% endif %}><strong>{{ o.prix }} FCFA</strong><span>{{ o.nom }}</span></label>
+        {% endfor %}
+      </div>
+    <label class="form-label mt-3" for="telephone">Ton numéro Wave</label>
     <input class="form-control mb-1" id="telephone" name="telephone" type="tel" inputmode="tel"
            autocomplete="tel" placeholder="77 123 45 67" maxlength="20" required>
     <p class="small text-muted mb-3">Écris d’abord ton numéro (9 chiffres) pour ouvrir Wave. Paie avec ce même numéro, puis reviens ici.</p>
@@ -52,6 +67,10 @@
     var numeroBon = function () { return /^(\+221|00221|221)?7[0-9]{8}$/.test(champ.value.replace(/[\s.\-()]/g, '')); };
     // Pas de bon numéro : le bouton Wave reste bloqué
     var maj = function () { bouton.disabled = !numeroBon(); };
+    var offre = function () { return form.querySelector('[name=offre]:checked'); };
+    var prix = function () { bouton.querySelector('span').textContent = 'Payer ' + offre().dataset.prix + ' FCFA avec Wave'; };
+    form.querySelectorAll('[name=offre]').forEach(function (r) { r.addEventListener('change', prix); });
+    window.addEventListener('pageshow', prix);
     champ.addEventListener('input', maj);
     champ.addEventListener('change', maj);
     window.addEventListener('pageshow', maj);
@@ -59,7 +78,7 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!numeroBon()) return;
-      var lien = "{{ lien_wave|escapejs }}";
+      var lien = offre().dataset.lien;
       var donnees = new FormData(form);
       bouton.disabled = true;
       var onglet = window.open(lien, '_blank');

@@ -76,13 +76,13 @@ def declarer(request):
         return redirect('subscriptions:premium')
     if request.user.sans_mail:
         return HttpResponse(status=409) if fenetre else redirect('subscriptions:premium')
-    manuel.declarer(request.user, telephone)
+    paiement = manuel.declarer(request.user, telephone, request.POST.get('offre'))
     if fenetre:
         return HttpResponse(status=204)
     if request.POST.get('corriger'):
-        messages.success(request, 'Numéro corrigé.')
+        messages.success(request, 'C’est corrigé.')
         return redirect('subscriptions:premium')
-    return redirect(manuel.lien_wave())
+    return redirect(manuel.lien_wave(paiement.montant))
 
 
 @login_required
@@ -130,7 +130,7 @@ def decider(request, reference):
     if paiement is None:
         messages.info(request, 'Cette demande a déjà été traitée.')
     elif choix == 'accepter':
-        messages.success(request, f'Premium activé pour {paiement.utilisateur.pseudonyme} 🎉')
+        messages.success(request, f'Premium de {paiement.offre["nom"]} activé pour {paiement.utilisateur.pseudonyme} 🎉')
     else:
         messages.info(request, f'Demande de {paiement.utilisateur.pseudonyme} refusée.')
     return redirect('payments:tableau')

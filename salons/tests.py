@@ -29,24 +29,19 @@ class RegleTests(TestCase):
     def setUp(self):
         self.a, self.b, self.vip = personne('a'), personne('b'), personne('vip', abonne=True)
 
-    def test_deux_salons_ouverts_et_quatre_pour_les_abonnes(self):
-        ouverts = {c for c in services.SALONS if services.peut_entrer(c, self.a)}
-        self.assertEqual(ouverts, {'amitie', 'humour'})
-        self.assertEqual({c for c in services.SALONS if services.peut_entrer(c, AnonymousUser())}, ouverts)
-        self.assertEqual(sum(services.peut_entrer(c, self.vip) for c in services.SALONS), 6)
-        self.assertRedirects(self.client.get('/salons/amour/'), reverse('subscriptions:premium'))
-        self.assertEqual(self.client.get('/salons/amitie/').status_code, 200)
+    def test_six_salons_ouverts_a_tous(self):
+        for code in services.SALONS:
+            self.assertEqual(self.client.get(f'/salons/{code}/').status_code, 200)
         self.assertEqual(self.client.get('/salons/rien/').status_code, 404)
-        self.assertContains(self.client.get('/salons/'), 'Réservé aux abonnés', count=4)
-        self.client.force_login(self.vip)
-        self.assertNotContains(self.client.get('/salons/'), 'Réservé aux abonnés')
-        with self.assertRaises(Refus) as r:
-            services.ecrire('amour', self.a, 'salut')
-        self.assertTrue(r.exception.premium)
+        self.assertEqual(self.client.get('/salons/').content.decode().count('>Entrer<'), 6)
+        services.ecrire('amour', self.a, 'salut')
+        services.entrer('debats', 'x')                           # là où il y a du monde : en premier
+        self.addCleanup(services.sortir, 'debats', 'x')
+        self.assertEqual([s['code'] for s in services.liste()][:2], ['debats', 'amitie'])
 
     def test_dix_messages_par_jour_tous_salons_ensemble(self):
         for i in range(10):
-            services.ecrire('amitie' if i % 2 else 'humour', self.a, f'm{i}')
+            services.ecrire('amitie' if i % 2 else 'amour', self.a, f'm{i}')
         services.supprimer(MessageSalon.objects.first())        # effacer ne rend pas un message
         with self.assertRaises(Refus) as r:
             services.ecrire('amitie', self.a, 'encore')
@@ -114,7 +109,7 @@ class TempsReelTests(TransactionTestCase):
                     return m
 
         async def scenario():
-            for user, code in ((a, 'amour'), (AnonymousUser(), 'debats'), (vip, 'rien')):
+            for user, code in ((a, 'rien'), (AnonymousUser(), 'rien')):
                 self.assertFalse((await ouvrir(user, code).connect())[0])
             ca, cb, invite = ouvrir(a), ouvrir(b), ouvrir(AnonymousUser())
             for c in (ca, cb, invite):

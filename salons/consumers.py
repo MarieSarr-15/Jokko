@@ -14,7 +14,7 @@ class SalonConsumer(AsyncWebsocketConsumer):
         self.code = self.scope['url_route']['kwargs']['code']
         self.user = self.scope.get('user')
         self.entre = False
-        if not await database_sync_to_async(services.peut_entrer)(self.code, self.user):
+        if self.code not in services.SALONS:
             await self.close()
             return
         self.moi = self.user.pk if membre(self.user) else None

@@ -61,8 +61,8 @@ def parties_restantes(user):
 
 
 def _essais_finis():
-    return (f'Tu as déjà joué {settings.PARTIES_GRATUITES_JOUR} fois aujourd’hui. Reviens demain, ou prends un abonnement '
-            f'à {settings.PREMIUM_PRIX_FCFA} FCFA par mois pour jouer sans limite.')
+    return (f'Tu as déjà joué {settings.PARTIES_GRATUITES_JOUR} fois aujourd’hui. Reviens demain, ou prends Premium, '
+            f'à partir de {settings.PREMIUM_OFFRES["jour"]["prix"]} FCFA, pour jouer sans limite.')
 
 
 def _verifier_limite(user):

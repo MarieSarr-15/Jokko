@@ -48,6 +48,13 @@ class Utilisateur(AbstractUser):
             date_fin__gte=timezone.now(),
         ).exists()
 
+    @property
+    def premium_fini_depuis_peu(self):
+        """Son Premium s'est arrêté il y a moins d'un jour : on lui propose de le reprendre."""
+        t = timezone.now()
+        return self.abonnements.filter(
+            est_actif=True, date_fin__lt=t, date_fin__gte=t - timezone.timedelta(days=1)).exists()
+
     def est_suspendu_actif(self):
         """Vérifie si la suspension est encore en cours."""
         if not self.is_suspended:
