@@ -41,6 +41,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         vue = await self.vue_ouverte(self.demande('partie'))
         if vue:
             await self.envoyer('jeu', vue=vue)
+        await self.ami_event(None)   # demande ou réponse arrivée pendant une coupure
         await self.envoyer('pret')
 
     async def disconnect(self, close_code):
@@ -213,12 +214,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return self._enregistrer(contenu, 'texte', cle)
 
     def _enregistrer(self, contenu, genre, cle=''):
+        from amis import notifs
         from moderation.services import ecarte
 
         from .models import Discussion, Message
         from .services import message_json
         # Plus aucun message une fois la discussion quittée
-        if not Discussion.objects.filter(pk=self.discussion_id, statut='active').exists():
+        discussion = Discussion.objects.filter(pk=self.discussion_id, statut='active').first()
+        if not discussion:
             return None
         user = self.user if self.user and self.user.is_authenticated else None
         if user:
@@ -228,7 +231,10 @@ class ChatConsumer(AsyncWebsocketConsumer):
         qui = {'discussion_id': self.discussion_id, 'auteur_user': user,
                'auteur_guest': '' if user else self.guest_id}
         deja = Message.objects.filter(**qui, cle=cle).first() if cle else None
-        return message_json(deja or Message.objects.create(**qui, contenu=contenu, type=genre, cle=cle))
+        msg = deja or Message.objects.create(**qui, contenu=contenu, type=genre, cle=cle)
+        if not deja and discussion.type_match == 'ami':
+            notifs.nouveau_message(discussion, user)
+        return message_json(msg)
 
     @database_sync_to_async
     def action_jeu(self, action, data):

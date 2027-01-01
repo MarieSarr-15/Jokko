@@ -13,6 +13,7 @@ from games.services import role_dans
 from matching.services import _est_bloque
 from moderation.services import separer
 
+from . import notifs
 from .models import Amitie
 
 DELAI = timedelta(hours=24)   # après la fin d'une discussion, on peut encore demander
@@ -90,6 +91,7 @@ def demander(discussion, user):
         raise Refus('C’est trop tard : cette discussion est finie depuis plus d’un jour.')
     _exiger_place(user)
     Amitie.objects.create(discussion=discussion, demandeur=user)
+    notifs.demande(discussion, user)
     transaction.on_commit(lambda: diffuser(discussion.pk, {'type': 'ami_event'}))
     return 'envoyee'
 
@@ -116,6 +118,7 @@ def accepter(discussion, user):
     fin = discussion.messages.aggregate(m=Max('pk'))['m']
     Discussion.objects.filter(pk=discussion.pk).update(
         type_match='ami', statut='active', terminee_le=None, vu_p1=fin, vu_p2=fin)
+    notifs.acceptee(discussion, autre, user)
     transaction.on_commit(lambda: diffuser(discussion.pk, {'type': 'ami_event'}))
 
 

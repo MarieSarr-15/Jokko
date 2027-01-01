@@ -1,0 +1,13 @@
+{% load static %}
+<div class="jk-panel notifs d-none" id="notifs" data-cle="{{ cle_notifs }}" data-url="{% url 'amis:appareil' %}">
+  <p class="mb-2"><strong>🔔 Sois prévenu quand on t’écrit</strong></p>
+  <p class="text-muted mb-3" id="notifsTexte">Même si Jokkoo est fermé. Le message n’est jamais montré sur la notification.</p>
+  <ol class="text-muted d-none" id="notifsIphone">
+    <li>Ouvre Jokkoo dans <strong>Safari</strong> et touche <strong>Partager</strong> (le carré avec une flèche).</li>
+    <li>Choisis <strong>« Sur l’écran d’accueil »</strong>, puis « Ajouter ».</li>
+    <li>Ouvre Jokkoo avec sa nouvelle icône, va dans « Mes discussions » et touche « Autoriser ».</li>
+  </ol>
+  <button type="button" class="btn btn-jk btn-sm" id="notifsOui">Autoriser</button>
+  <button type="button" class="btn btn-jk-ghost btn-sm" id="notifsNon">Plus tard</button>
+</div>
+<script src="{% static 'js/notifs.js' %}?v=1" defer></script>

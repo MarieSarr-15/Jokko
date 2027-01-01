@@ -5,6 +5,8 @@
 <div class="container jk-section mes-discussions">
   <h2>💬 Mes discussions</h2>
 
+  {% if cle_notifs and user.is_authenticated %}{% include 'amis/_notifs.html' %}{% endif %}
+
   {% for d in demandes %}
   <div class="jk-panel demande-ami mb-3">
     <p class="mb-3"><strong>{{ d.pseudo }}</strong> veut t’ajouter en ami</p>

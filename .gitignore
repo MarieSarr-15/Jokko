@@ -9,3 +9,4 @@ media/
 *.log
 .DS_Store
 audio_prive/
+cle_notifications.*

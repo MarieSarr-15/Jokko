@@ -1,17 +1,24 @@
 """Pages « Mes discussions » et actions sur les amis."""
+import json
+import re
+
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, JsonResponse
+from django.core import signing
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.membres import Refus, membre
+from accounts.models import Utilisateur
 from accounts.services import compte_du_telephone
 from chat.models import Discussion
 
-from . import services
+from . import notifs, services, webpush
 
 
 @never_cache
@@ -24,6 +31,8 @@ def liste(request):
     }
     if membre(user):
         services.reponse_vue(user)
+    if contexte['amis'] or any(d['etat'] == 'envoyee' for d in contexte['derniers']):
+        contexte['cle_notifs'] = webpush.cle_publique()
     contexte['version'] = services.etat(user, guest_id)['version']
     return render(request, 'amis/liste.html', contexte)
 
@@ -83,4 +92,61 @@ def retirer(request, pk):
     bloquer = request.POST.get('bloquer') == '1'
     services.retirer(discussion, request.user, bloquer=bloquer)
     messages.success(request, 'C’est bloqué. Vous ne vous retrouverez plus.' if bloquer else 'Cet ami est retiré.')
+    return redirect('amis:liste')
+
+
+# --- Notifications et icône sur l'écran d'accueil ---
+
+@login_required
+@require_POST
+def appareil(request):
+    """Ce téléphone accepte les notifications."""
+    try:
+        donnees = json.loads(request.body)
+        endpoint, cles = donnees['endpoint'], donnees['keys']
+        bon = notifs.enregistrer(request.user, endpoint, cles['p256dh'], cles['auth'])
+    except (ValueError, KeyError, TypeError):
+        bon = False
+    if not bon:
+        return HttpResponse(status=400)
+    request.session['appareil'] = endpoint   # oublié à la déconnexion
+    return HttpResponse(status=204)
+
+
+def service_worker(request):
+    r = render(request, 'amis/sw.js', {'icone': static('img/icone-192.png')}, content_type='text/javascript')
+    r['Cache-Control'] = 'no-cache'
+    return r
+
+
+SEL = 'jokkoo.appli'
+
+
+def cle_appli(user):
+    """Sur iPhone, l'icône de l'écran d'accueil ne connaît pas le compte de Safari : cette clé le transmet."""
+    return signing.dumps(user.pk, salt=SEL)
+
+
+@never_cache
+def manifeste(request):
+    cle = request.GET.get('cle', '')
+    return JsonResponse({
+        'name': 'Jokkoo', 'short_name': 'Jokkoo', 'lang': 'fr', 'id': '/', 'scope': '/',
+        'start_url': reverse('amis:entrer', args=[cle]) if re.fullmatch(r'[\w:-]{1,200}', cle) else '/',
+        'display': 'standalone', 'background_color': '#0B1B3A', 'theme_color': '#0B1B3A',
+        'icons': [{'src': static(f'img/icone-{t}.png'), 'sizes': f'{t}x{t}', 'type': 'image/png'} for t in (192, 512)],
+    }, content_type='application/manifest+json')
+
+
+@never_cache
+def entrer(request, cle):
+    """Première ouverture de l'icône sur iPhone : retrouve le compte sans mail de Safari, pendant un jour."""
+    if not membre(request.user):
+        try:
+            pk = signing.loads(cle, salt=SEL, max_age=24 * 3600)
+        except signing.BadSignature:
+            return redirect('home')
+        user = Utilisateur.objects.filter(pk=pk, sans_mail=True, is_active=True, is_superuser=False).first()
+        if user:
+            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     return redirect('amis:liste')

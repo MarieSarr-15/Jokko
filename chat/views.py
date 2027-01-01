@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from games.models import Jeu
 
+from amis import notifs
 from amis.services import lien, marquer_vu, reponse_vue
 from games.services import role_dans
 from moderation.services import ecarte
@@ -104,6 +105,7 @@ def envoyer_audio(request, discussion_id):
     )
     msg.audio.save(f'{uuid.uuid4().hex}.{mime.split("/")[1]}', fichier)
     if discussion.type_match == 'ami':
+        notifs.nouveau_message(discussion, user)
         services.effacer_audios(discussion.messages.filter(
             cree_le__lt=timezone.now() - timedelta(days=services.AUDIO_AMIS_JOURS)))
     services.diffuser(discussion.pk, {'type': 'chat_message', 'message': services.message_json(msg)})

@@ -28,3 +28,21 @@ class Amitie(models.Model):
 
     def __str__(self):
         return f'Amitié #{self.pk} ({self.statut})'
+
+
+class Appareil(models.Model):
+    """Un téléphone qui a autorisé les notifications."""
+
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='appareils')
+    endpoint = models.CharField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=50)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Appareil'
+        verbose_name_plural = 'Appareils'
+
+    def __str__(self):
+        return f'Appareil #{self.pk}'

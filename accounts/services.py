@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from amis.models import Amitie
+from amis.models import Amitie, Appareil
 from chat.models import Discussion, Message
 from games.models import Partie, PartieSolo
 from matching.models import FileAttente
@@ -76,6 +76,7 @@ def fusionner(ancien, user):
             Message.objects.filter(discussion=pk, auteur_user=ancien).update(auteur_user=user)
             Partie.objects.filter(discussion=pk, lanceur_user=ancien).update(lanceur_user=user)
     PartieSolo.objects.filter(joueur_user=ancien).update(joueur_user=user)
+    Appareil.objects.filter(utilisateur=ancien).update(utilisateur=user)
     Amitie.objects.filter(demandeur=ancien).update(demandeur=user)
     Blocage.objects.filter(bloqueur_user=ancien).update(bloqueur_user=user)
     Blocage.objects.filter(bloque_user=ancien).update(bloque_user=user)

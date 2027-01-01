@@ -9,6 +9,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from amis.models import Appareil
 from games.models import Jeu
 from payments.services import PaiementService
 from subscriptions.models import Abonnement
@@ -93,6 +94,7 @@ def deconnexion(request):
     if request.user.is_authenticated and request.user.sans_mail:
         messages.info(request, 'Ajoute d’abord ton mail, sinon tu perds ton pseudo.')
         return redirect('accounts:profil')
+    Appareil.objects.filter(endpoint=request.session.get('appareil', '')).delete()   # plus de notifications ici
     logout(request)
     messages.info(request, 'Tu es déconnecté.')
     return redirect('home')

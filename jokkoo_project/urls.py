@@ -5,10 +5,13 @@ from django.contrib import admin
 from django.urls import include, path
 
 from accounts.views import home
+from amis.views import manifeste, service_worker
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', home, name='home'),
+    path('sw.js', service_worker, name='service_worker'),
+    path('manifest.webmanifest', manifeste, name='manifeste'),
     path('compte/', include('accounts.urls')),
     path('chat/', include('chat.urls')),
     path('salons/', include('salons.urls')),

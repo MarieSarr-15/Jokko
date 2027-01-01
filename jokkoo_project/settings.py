@@ -161,6 +161,10 @@ MYSTERES_JOUR = 2            # sans Premium : messages mystère
 SALON_MESSAGES_JOUR = 10     # sans Premium : messages écrits dans tous les salons
 AMIS_GRATUITS = 3            # sans Premium : nombre d'amis (messages entre amis sans limite)
 
+# Notifications : la clé est créée au premier démarrage et reste avec les données
+CLE_NOTIFICATIONS = DATA_DIR / 'cle_notifications.pem'
+ADRESSE_SITE = f"https://{os.getenv('RENDER_EXTERNAL_HOSTNAME') or 'jokkoo.onrender.com'}"
+
 # Paiement à la main : lien Wave Business, validé sur /paiements/tableau-de-bord/
 # PAIEMENT_MANUEL=False dans .env pour repasser au paiement automatique (SasPay)
 PAIEMENT_MANUEL = os.getenv('PAIEMENT_MANUEL', 'True').lower() in ('1', 'true', 'yes')
