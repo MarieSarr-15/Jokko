@@ -8,7 +8,7 @@ from django.db.models import Q
 from chat.models import Discussion, Message
 from games.models import Partie, PartieSolo
 from matching.models import FileAttente
-from moderation.models import Suggestion
+from moderation.models import Blocage, Signalement, Suggestion
 from mystere.models import MessageMystere
 
 from .models import Utilisateur
@@ -32,6 +32,13 @@ def rattacher_invite(guest_id, user):
             # Sa discussion est peut-être ouverte dans un autre onglet : elle doit connaître son pseudo
             transaction.on_commit(lambda pk=pk: async_to_sync(get_channel_layer().group_send)(
                 f'chat_{pk}', {'type': 'compte_event', 'guest_id': guest_id}))
+    # Un blocage ou un signalement suit la personne quand elle reçoit son compte
+    if Blocage.objects.filter(bloqueur_user=None, bloqueur_guest='', bloque_guest=guest_id).exists():
+        Utilisateur.objects.filter(pk=user.pk, is_superuser=False).update(is_suspended=True, suspension_until=None)
+    Blocage.objects.filter(bloqueur_guest=guest_id).update(bloqueur_user=user, bloqueur_guest='')
+    Blocage.objects.filter(bloque_guest=guest_id).exclude(bloqueur_user=None, bloqueur_guest='').update(
+        bloque_user=user, bloque_guest='')
+    Signalement.objects.filter(signale_guest=guest_id).update(signale_user=user, signale_guest='')
     PartieSolo.objects.filter(joueur_guest=guest_id, joueur_user=None).update(
         joueur_user=user, joueur_guest='')
     FileAttente.objects.filter(session_guest_id=guest_id, statut__in=('en_attente', 'matched')).update(
@@ -61,6 +68,9 @@ def fusionner(ancien, user):
             Message.objects.filter(discussion=pk, auteur_user=ancien).update(auteur_user=user)
             Partie.objects.filter(discussion=pk, lanceur_user=ancien).update(lanceur_user=user)
     PartieSolo.objects.filter(joueur_user=ancien).update(joueur_user=user)
+    Blocage.objects.filter(bloqueur_user=ancien).update(bloqueur_user=user)
+    Blocage.objects.filter(bloque_user=ancien).update(bloque_user=user)
+    Signalement.objects.filter(signale_user=ancien).update(signale_user=user)
     Suggestion.objects.filter(utilisateur=ancien).update(utilisateur=user)
     FileAttente.objects.filter(utilisateur=ancien, statut__in=('en_attente', 'matched')).update(utilisateur=user)
     mysteres = MessageMystere.objects.exclude(Q(auteur=user) | Q(destinataire=user))

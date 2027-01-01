@@ -7,13 +7,11 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chat.models import Discussion
-from chat.services import terminer
 
-from accounts.membres import Refus
+from accounts.membres import Refus, membre
 from accounts.services import compte_du_telephone
 
 from . import services
-from .models import Blocage, Signalement
 
 
 def _retour(request, vue, texte='C’est fait.'):
@@ -34,7 +32,7 @@ def decider(request, pk):
     if choix not in ('supprimer', 'bloquer', 'ignorer'):
         return HttpResponse(status=400)
     services.decider(pk, choix)
-    return _retour(request, 'membres')
+    return _retour(request, 'signales')
 
 
 @require_POST
@@ -89,47 +87,25 @@ def debloquer(request, pk):
     if not request.user.is_superuser:
         raise Http404
     services.debloquer(pk)
-    return _retour(request, 'membres')
+    return _retour(request, 'signales')
+
+
+@login_required
+@require_POST
+def debloquer_sans_compte(request, pk):
+    if not request.user.is_superuser:
+        raise Http404
+    services.debloquer_sans_compte(pk)
+    return _retour(request, 'signales')
 
 
 @require_POST
 def signaler(request, discussion_id):
+    """Signale l'inconnu : la discussion s'arrête et les deux ne se retrouvent plus."""
     discussion = get_object_or_404(Discussion, pk=discussion_id)
-    user = request.user if request.user.is_authenticated else None
-    guest_id = request.guest_id
-    if not discussion.est_participant(user=user, guest_id=guest_id):
-        messages.error(request, 'Action non autorisée.')
-        return redirect('home')
-
-    autre_user, autre_guest = discussion.get_autre(user=user, guest_id=guest_id)
-    Signalement.objects.create(
-        signaleur_user=user if user and user.is_authenticated else None,
-        signaleur_guest='' if user and user.is_authenticated else guest_id,
-        signale_user=autre_user,
-        signale_guest=autre_guest or '',
-        discussion=discussion,
-        motif=request.POST.get('motif', 'autre'),
-        description=request.POST.get('description', '')[:1000],
-    )
-    messages.success(request, 'Signalement envoyé. Merci.')
-    return redirect('chat:salle', discussion_id=discussion.pk)
-
-
-@require_POST
-def bloquer(request, discussion_id):
-    discussion = get_object_or_404(Discussion, pk=discussion_id)
-    user = request.user if request.user.is_authenticated else None
-    guest_id = request.guest_id
-    if not discussion.est_participant(user=user, guest_id=guest_id):
-        return redirect('home')
-
-    autre_user, autre_guest = discussion.get_autre(user=user, guest_id=guest_id)
-    Blocage.objects.get_or_create(
-        bloqueur_user=user if user and user.is_authenticated else None,
-        bloqueur_guest='' if user and user.is_authenticated else guest_id,
-        bloque_user=autre_user,
-        bloque_guest=autre_guest or '',
-    )
-    terminer(discussion)
-    messages.info(request, 'Utilisateur bloqué. Discussion terminée.')
+    user = membre(request.user)
+    if not discussion.est_participant(user=user, guest_id=request.guest_id):
+        raise Http404
+    services.signaler_discussion(discussion, user, request.guest_id, request.POST.get('motif'))
+    messages.success(request, 'Merci, c’est signalé. Vous ne vous retrouverez plus.')
     return redirect('home')

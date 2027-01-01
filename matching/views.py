@@ -5,12 +5,21 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from moderation.services import ecarte
+
 from .models import Localite, Region, Ville
 from .services import annuler_file, derniere_file, rejoindre_file
 
 
+def _bloque(request):
+    messages.warning(request, 'Tu es bloqué : tu ne peux plus discuter sur Jokkoo.')
+    return redirect('home')
+
+
 def chercher_inconnu(request):
     """Matching global (gratuit, invités OK)."""
+    if ecarte(request.user, request.guest_id):
+        return _bloque(request)
     discussion, file_attente = rejoindre_file(
         request.user if request.user.is_authenticated else None,
         request.guest_id,
@@ -66,6 +75,8 @@ def chercher_par_localite(request, localite_id):
     if not request.user.est_premium:
         messages.warning(request, 'Fonctionnalité Premium uniquement.')
         return redirect('subscriptions:premium')
+    if ecarte(request.user, request.guest_id):
+        return _bloque(request)
     localite = get_object_or_404(Localite, pk=localite_id)
     discussion, file_attente = rejoindre_file(request.user, request.guest_id, localite=localite)
     if discussion:

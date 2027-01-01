@@ -7,6 +7,8 @@ class Signalement(models.Model):
     """Signalement d'un comportement inapproprié."""
 
     MOTIF_CHOICES = [
+        ('insultes', 'Insultes'),
+        ('arnaque', 'Arnaque'),
         ('harcelement', 'Harcèlement'),
         ('contenu_inapproprie', 'Contenu inapproprié'),
         ('spam', 'Spam'),

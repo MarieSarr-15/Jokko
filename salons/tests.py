@@ -81,8 +81,8 @@ class RegleTests(TestCase):
         self.assertEqual(self.client.post(url, {'choix': 'bloquer'}).status_code, 404)
         chef = Utilisateur.objects.create_superuser('chef', pseudonyme='CHEF')
         self.client.force_login(chef)
-        page = reverse('payments:tableau') + '?vue=membres'
-        self.assertNotContains(self.client.get(page), 'insulte')
+        page = reverse('payments:tableau') + '?vue=signales'
+        self.assertContains(self.client.get(page), 'insulte')
         self.assertRedirects(self.client.post(url, {'choix': 'bloquer'}), page)
         self.assertEqual(services.historique('amitie'), [])
         self.assertFalse(Signalement.objects.filter(statut='nouveau').exists())

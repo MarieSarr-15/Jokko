@@ -4,14 +4,58 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from accounts.membres import Refus, exiger_membre
+from accounts.membres import Refus, exiger_membre, membre
 from accounts.models import Utilisateur
+from chat.models import Discussion
+from chat.services import terminer
 from mystere.models import MessageMystere
 from salons.models import MessageSalon
 
-from .models import Signalement, Suggestion
+from .models import Blocage, Signalement, Suggestion
 
 SUGGESTIONS_JOUR = 3
+MOTIFS = ('insultes', 'arnaque', 'harcelement', 'autre')   # proposés dans la fenêtre « Signaler »
+
+
+def _motif(choix):
+    return choix if choix in MOTIFS else 'autre'
+
+
+def separer(user, guest_id, autre_user, autre_guest):
+    """Ces deux personnes ne se retrouvent plus jamais."""
+    if (user or guest_id) and (autre_user or autre_guest):
+        Blocage.objects.get_or_create(
+            bloqueur_user=user, bloqueur_guest='' if user else guest_id,
+            bloque_user=autre_user, bloque_guest='' if autre_user else autre_guest)
+
+
+@transaction.atomic
+def signaler_discussion(discussion, user, guest_id, motif):
+    """Signale l'autre personne : l'admin reçoit ses derniers messages, et la discussion s'arrête."""
+    user = membre(user)
+    autre_user, autre_guest = discussion.get_autre(user=user, guest_id=guest_id)
+    messages = discussion.messages.filter(type='texte', est_supprime=False)
+    messages = messages.filter(auteur_user=autre_user) if autre_user else messages.filter(
+        auteur_user=None, auteur_guest=autre_guest)
+    derniers = [m.contenu for m in messages.order_by('-id')[:10]][::-1]
+    Signalement.objects.get_or_create(
+        discussion=discussion, signaleur_user=user, signaleur_guest='' if user else guest_id,
+        defaults={'signale_user': autre_user, 'signale_guest': '' if autre_user else autre_guest,
+                  'motif': _motif(motif), 'description': '\n'.join(derniers)})
+    separer(user, guest_id, autre_user, autre_guest)
+    terminer(discussion)
+
+
+def _bloques_sans_compte():
+    """Blocages de l'admin sur un inconnu sans compte : personne n'est noté comme bloqueur."""
+    return Blocage.objects.filter(bloqueur_user=None, bloqueur_guest='').exclude(bloque_guest='')
+
+
+def ecarte(user, guest_id):
+    """Bloqué par l'admin : ne peut plus rencontrer personne."""
+    if membre(user) and user.est_suspendu_actif():
+        return True
+    return bool(guest_id) and _bloques_sans_compte().filter(bloque_guest=guest_id).exists()
 
 
 def signaler_salon(user, code, message_id):
@@ -28,7 +72,7 @@ def signaler_salon(user, code, message_id):
 
 
 @transaction.atomic
-def signaler_mystere(user, pk):
+def signaler_mystere(user, pk, motif='autre'):
     """Le message reçu, ou la réponse reçue. L'échange s'arrête tout de suite."""
     user = exiger_membre(user)
     m = MessageMystere.objects.select_for_update().filter(pk=pk, statut__in=('recu', 'repondu')).first()
@@ -38,7 +82,8 @@ def signaler_mystere(user, pk):
     Signalement.objects.create(
         signaleur_user=user, message_mystere=m,
         signale_user_id=m.destinataire_id if envoye else m.auteur_id,
-        description=m.reponse if envoye else m.contenu)
+        motif=_motif(motif), description=m.reponse if envoye else m.contenu)
+    separer(user, '', m.destinataire if envoye else m.auteur, '')
     m.statut = 'retire'
     m.save(update_fields=['statut'])
 
@@ -52,6 +97,18 @@ def bloques():
     return Utilisateur.objects.filter(is_suspended=True).order_by('pseudonyme')
 
 
+def bloques_sans_compte():
+    return _bloques_sans_compte().order_by('-id')
+
+
+def _arreter_discussions(user=None, guest_id=''):
+    """Une personne bloquée ne continue pas ses discussions en cours."""
+    qui = (Q(participant1_user=user) | Q(participant2_user=user)) if user else (
+        Q(participant1_guest=guest_id) | Q(participant2_guest=guest_id))
+    for discussion in Discussion.objects.filter(qui, statut='active'):
+        terminer(discussion)
+
+
 def decider(pk, choix):
     """`supprimer` le message, `bloquer` la personne (et supprimer), ou `ignorer`."""
     from salons.services import supprimer
@@ -62,6 +119,11 @@ def decider(pk, choix):
         Utilisateur.objects.filter(pk=s.signale_user_id).update(is_suspended=True, suspension_until=None)
         MessageMystere.objects.filter(
             auteur=s.signale_user_id, statut__in=('attente', 'recu')).update(statut='retire')
+        _arreter_discussions(user=s.signale_user)
+    elif choix == 'bloquer' and s.signale_guest:
+        Blocage.objects.get_or_create(
+            bloqueur_user=None, bloqueur_guest='', bloque_user=None, bloque_guest=s.signale_guest)
+        _arreter_discussions(guest_id=s.signale_guest)
     pareils = Signalement.objects.filter(statut='nouveau')
     # Le même message signalé par plusieurs personnes se règle en une fois
     pareils = pareils.filter(message_salon=s.message_salon_id) if s.message_salon_id else pareils.filter(pk=s.pk)
@@ -71,6 +133,10 @@ def decider(pk, choix):
 
 def debloquer(pk):
     Utilisateur.objects.filter(pk=pk).update(is_suspended=False, suspension_until=None)
+
+
+def debloquer_sans_compte(pk):
+    _bloques_sans_compte().filter(pk=pk).delete()
 
 
 def suggerer(session, contenu):

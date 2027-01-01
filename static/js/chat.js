@@ -268,7 +268,7 @@
     document.querySelectorAll('[data-audio]').forEach((el) => el.remove());
     input.disabled = true;
     input.placeholder = 'Discussion terminée';
-    document.querySelectorAll('.btn-send, .btn-jeux-mini, .btn-cadeau').forEach((b) => { b.disabled = true; });
+    document.querySelectorAll('.btn-send:not([data-signaler]), .btn-jeux-mini').forEach((b) => { b.disabled = true; });
     $('jeuxBox').classList.remove('show');
     $('cadeauxBox').classList.remove('show');
     invitation.hide();

@@ -80,10 +80,13 @@ class MystereTests(TestCase):
         s = Signalement.objects.get()
         self.assertEqual((s.signale_user, s.description), (self.awa, 'insulte'))
         self.assertIsNone(services.message_recu(self.fatou))     # retiré
+        services.envoyer(self.awa, 'encore')
+        self.assertIsNone(services.message_recu(self.moussa))    # ils ne se retrouvent plus
+        MessageMystere.objects.exclude(pk=m.pk).delete()
         m2 = services.envoyer(self.awa, 'y')
-        services.message_recu(self.moussa)
-        services.repondre(self.moussa, m2.pk, 'non')
-        self.agir(self.moussa, m2, 'refuser')
+        services.message_recu(self.fatou)
+        services.repondre(self.fatou, m2.pk, 'non')
+        self.agir(self.fatou, m2, 'refuser')
         self.agir(self.awa, m2, 'discuter')
         m2.refresh_from_db()
         self.assertEqual((m2.statut, m2.discussion), ('fini', None))

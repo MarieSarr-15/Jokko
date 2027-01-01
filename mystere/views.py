@@ -61,8 +61,8 @@ def agir(request, pk, action):
         elif action == 'refuser':
             services.refuser(user, pk)
         elif action == 'signaler':
-            signaler_mystere(user, pk)
-            messages.success(request, 'Merci, le message a été signalé.')
+            signaler_mystere(user, pk, request.POST.get('motif'))
+            messages.success(request, 'Merci, c’est signalé. Vous ne vous retrouverez plus.')
         elif action == 'discuter':
             discussion = services.accepter(user, pk)
             if discussion and discussion.statut == 'active':

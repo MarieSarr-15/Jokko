@@ -4,6 +4,7 @@
   <a class="jk-panel{% if vue == 'abonnes' %} actif{% endif %}" href="?vue=abonnes"{% if vue == 'abonnes' %} aria-current="page"{% endif %}><span>⭐ Premium actifs</span><strong>{{ nb_abonnes }}</strong></a>
   <a class="jk-panel{% if vue == 'paiements' %} actif{% endif %}" href="?vue=paiements"{% if vue == 'paiements' %} aria-current="page"{% endif %}><span>💰 Reçu ce mois</span><strong>{{ recu }} <small>FCFA</small></strong></a>
   <a class="jk-panel{% if vue == 'membres' %} actif{% endif %}" href="?vue=membres"{% if vue == 'membres' %} aria-current="page"{% endif %}><span>👥 Membres</span><strong>{{ membres }}</strong></a>
+  <a class="jk-panel{% if vue == 'signales' %} actif{% endif %}" href="?vue=signales"{% if vue == 'signales' %} aria-current="page"{% endif %}><span>🚩 Signalés</span><strong>{{ signales|length }}</strong></a>
   <a class="jk-panel{% if vue == 'suggestions' %} actif{% endif %}" href="?vue=suggestions"{% if vue == 'suggestions' %} aria-current="page"{% endif %}><span>💡 Suggestions</span><strong>{{ nouvelles }}</strong></a>
 </nav>
 
@@ -21,6 +22,32 @@
   <div class="jk-ligne"><span>🔎 Cherchent quelqu’un</span><strong>{{ en_ligne.recherche }}</strong></div>
 </div>
 <p class="text-muted mt-3">Ton compte admin n’est pas compté. Quelqu’un qui part disparaît du compte après 1 min 30.</p>
+{% elif vue == 'signales' %}
+<h3 class="mt-4">Signalés</h3>
+{% for s in signales %}
+  <div class="jk-panel mb-3">
+    <strong>{{ s.signale_user.pseudonyme|default:'Inconnu sans compte' }}</strong>
+    <span class="text-muted">— {{ s.get_motif_display }}, {% if s.message_salon %}salon{% elif s.message_mystere_id %}message mystère{% else %}discussion{% endif %}, {{ s.cree_le|date:"d/m/Y à H:i" }}</span>
+    <blockquote class="signale">{{ s.description|default:'(aucun message écrit)' }}</blockquote>
+    <form method="post" action="{% url 'moderation:decider' s.pk %}" class="d-flex flex-wrap gap-2">
+      {% csrf_token %}
+      {% if s.message_salon %}<button class="btn btn-jk btn-sm" name="choix" value="supprimer">Supprimer le message</button>{% endif %}
+      {% if s.signale_user or s.signale_guest %}<button class="btn btn-jk btn-sm" name="choix" value="bloquer" onclick="return confirm('Bloquer cette personne ? Elle ne pourra plus écrire.')">Bloquer la personne</button>{% endif %}
+      <button class="btn btn-jk-ghost btn-sm" name="choix" value="ignorer">Ignorer</button>
+    </form>
+  </div>
+{% empty %}<div class="jk-panel text-center">Personne n’est signalé 👍</div>{% endfor %}
+{% if bloques or bloques_sans_compte %}
+<h3 class="mt-4">Personnes bloquées</h3>
+<div class="jk-panel">
+{% for b in bloques %}
+  <form method="post" action="{% url 'moderation:debloquer' b.pk %}" class="jk-ligne align-items-center">{% csrf_token %}<strong>{{ b.pseudonyme }}</strong><button class="btn btn-jk-ghost btn-sm">Débloquer</button></form>
+{% endfor %}
+{% for b in bloques_sans_compte %}
+  <form method="post" action="{% url 'moderation:debloquer_sans_compte' b.pk %}" class="jk-ligne align-items-center">{% csrf_token %}<span>Inconnu sans compte, bloqué le {{ b.cree_le|date:"d/m/Y" }}</span><button class="btn btn-jk-ghost btn-sm">Débloquer</button></form>
+{% endfor %}
+</div>
+{% endif %}
 {% elif vue == 'suggestions' %}
 <h3 class="mt-4">Suggestions</h3>
 {% for s in suggestions %}
@@ -64,14 +91,6 @@
         <div class="jk-ligne"><strong>{{ m.pseudonyme }}{% if m.premium %} ⭐{% endif %}</strong><span>{% if m.sans_mail %}sans mail, {% endif %}inscrit le {{ m.date_inscription|date:"d/m/Y" }}</span></div>
       {% empty %}<span class="text-muted">Aucun membre.</span>{% endfor %}
 </div>
-{% if bloques %}
-<h3 class="mt-4">Personnes bloquées</h3>
-<div class="jk-panel">
-{% for b in bloques %}
-  <form method="post" action="{% url 'moderation:debloquer' b.pk %}" class="jk-ligne align-items-center">{% csrf_token %}<strong>{{ b.pseudonyme }}</strong><button class="btn btn-jk-ghost btn-sm">Débloquer</button></form>
-{% endfor %}
-</div>
-{% endif %}
 {% else %}
 <h3 class="mt-4">À valider</h3>
 <p class="text-muted">Regarde d’abord dans Wave que l’argent est arrivé. Ensuite, accepte.</p>

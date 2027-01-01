@@ -32,6 +32,7 @@
       </div>
       <div class="d-flex align-items-center gap-2">
         <button class="btn-send btn-cadeau" type="button" data-bs-toggle="collapse" data-bs-target="#cadeauxBox" aria-expanded="false" aria-controls="cadeauxBox" aria-label="Envoyer un cadeau"><span aria-hidden="true">🎁</span></button>
+        <button class="btn-send btn-rond" type="button" data-signaler="{% url 'moderation:signaler' discussion.id %}" aria-label="Signaler cette personne" title="Signaler"><span aria-hidden="true">🚩</span></button>
         <button class="btn btn-jeux-mini" type="button" data-bs-toggle="collapse" data-bs-target="#jeuxBox" aria-expanded="false" aria-controls="jeuxBox"><span aria-hidden="true">🎮</span> Jeux</button>
       </div>
     </div>
@@ -105,6 +106,7 @@
   </div>
 </div>
 
+{% include 'moderation/_signaler.html' %}
 <div class="modal" id="jeuInviteModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="jeuInviteTitre">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content jk-modal">
@@ -135,5 +137,5 @@
 <script src="{% static 'js/sons.js' %}?v=1"></script>
 <script src="{% static 'js/jeux.js' %}?v=13"></script>
 <script src="{% static 'js/fil.js' %}?v=1"></script>
-<script src="{% static 'js/chat.js' %}?v=11"></script>
+<script src="{% static 'js/chat.js' %}?v=12"></script>
 {% endblock %}
