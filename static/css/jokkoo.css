@@ -980,7 +980,10 @@ a.ami:hover strong, a.ami:focus-visible strong { text-decoration: underline; }
 .ami-boutons { display: flex; align-items: center; gap: 0.5rem; }
 #amiBarre, .ami-gestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; font-size: 0.9rem; }
 .ami-avis { flex-basis: 100%; color: #fff; }
-.ami-gestion button { border: 0; background: none; color: #c8c8d4; text-decoration: underline; padding: 0.2rem 0.5rem; }
+.ami-gestion button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem; border-radius: 999px; border: 1.5px solid #7B5CFF; background: rgba(123,92,255,0.18); color: #fff; font-weight: 700; transition: background 0.2s ease; }
+.ami-gestion button:hover, .ami-gestion button:focus-visible { background: rgba(123,92,255,0.4); }
+.ami-gestion .bloquer { border-color: #ff5c7a; background: rgba(255,92,122,0.16); }
+.ami-gestion .bloquer:hover, .ami-gestion .bloquer:focus-visible { background: rgba(255,92,122,0.4); }
 a.btn-suivant { text-decoration: none; }
 a.bubble.system { color: #fff; }
 .notifs { margin-bottom: 1rem; padding: 1.1rem 1.25rem; border-color: var(--jk-blue-bright); }

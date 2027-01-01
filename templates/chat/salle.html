@@ -39,8 +39,8 @@
 
     {% if ami %}
     <div class="chat-banner ami-gestion">
-      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Retirer cet ami ? La discussion sera perdue pour vous deux.')">{% csrf_token %}<button>Retirer cet ami</button></form>
-      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Bloquer cette personne ? La discussion sera perdue et vous ne vous retrouverez plus.')">{% csrf_token %}<input type="hidden" name="bloquer" value="1"><button>Bloquer</button></form>
+      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Retirer cet ami ? La discussion sera perdue pour vous deux.')">{% csrf_token %}<button><span aria-hidden="true">👋</span> Retirer cet ami</button></form>
+      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Bloquer cette personne ? La discussion sera perdue et vous ne vous retrouverez plus.')">{% csrf_token %}<input type="hidden" name="bloquer" value="1"><button class="bloquer"><span aria-hidden="true">🚫</span> Bloquer</button></form>
     </div>
     {% else %}
     <div class="chat-banner" id="amiBarre" data-etat="{{ lien_ami.etat }}" data-pseudo="{{ lien_ami.pseudo|default:'' }}" aria-live="polite"></div>
