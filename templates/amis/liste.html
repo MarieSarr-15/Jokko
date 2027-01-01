@@ -48,7 +48,7 @@
         {% if d.active %}<a class="btn btn-jk btn-sm" href="{% url 'chat:salle' d.id %}">Reprendre</a>
         {% elif d.etat == 'envoyee' %}<small>Demande envoyée</small>
         {% else %}<form method="post" action="{% url 'amis:agir' d.id 'demander' %}" data-une-fois>{% csrf_token %}<button class="btn btn-jk btn-sm">Ajouter</button></form>{% endif %}
-        <button type="button" class="btn-send btn-rond" data-signaler="{% url 'moderation:signaler' d.id %}" aria-label="Signaler cette personne" title="Signaler"><span aria-hidden="true">🚩</span></button>
+        <button type="button" class="btn-signaler" data-signaler="{% url 'moderation:signaler' d.id %}"><span aria-hidden="true">🚩</span>Signaler</button>
       </span>
     </div>
     {% endfor %}

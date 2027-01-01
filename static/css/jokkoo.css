@@ -954,7 +954,9 @@ label.offre input { width: 1.1rem; height: 1.1rem; margin-bottom: 0.3rem; accent
 label.offre:has(:checked) { border-color: #9B2DFF; background: rgba(155,45,255,0.18); }
 
 /* Signaler */
-.btn-rond { background: #24242e; }
+.btn-signaler { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; flex-shrink: 0; padding: 0.2rem 0.3rem; border: 0; background: none; color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1.1; }
+.btn-signaler span { font-size: 1.25rem; line-height: 1; }
+.btn-signaler:hover, .btn-signaler:focus-visible { text-decoration: underline; }
 .signaler-choix { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.9rem; margin-top: 0.5rem; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.16); font-weight: 700; cursor: pointer; }
 .signaler-choix:has(:checked) { border-color: var(--jk-magenta); background: rgba(196,77,255,0.14); }
 .signaler-choix input { accent-color: var(--jk-magenta); width: 1.1rem; height: 1.1rem; }
