@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.membres import Refus, exiger_membre, membre
 from accounts.models import Utilisateur
+from amis.models import Amitie
 from chat.models import Discussion
 from chat.services import terminer
 from mystere.models import MessageMystere
@@ -44,6 +45,7 @@ def signaler_discussion(discussion, user, guest_id, motif):
                   'motif': _motif(motif), 'description': '\n'.join(derniers)})
     separer(user, guest_id, autre_user, autre_guest)
     terminer(discussion)
+    Amitie.objects.filter(discussion=discussion).update(statut='finie')
 
 
 def _bloques_sans_compte():
@@ -105,7 +107,8 @@ def _arreter_discussions(user=None, guest_id=''):
     """Une personne bloquée ne continue pas ses discussions en cours."""
     qui = (Q(participant1_user=user) | Q(participant2_user=user)) if user else (
         Q(participant1_guest=guest_id) | Q(participant2_guest=guest_id))
-    for discussion in Discussion.objects.filter(qui, statut='active'):
+    # Entre amis, rien n'est effacé : elle ne peut plus écrire, et tout revient si l'admin la débloque
+    for discussion in Discussion.objects.filter(qui, statut='active').exclude(type_match='ami'):
         terminer(discussion)
 
 

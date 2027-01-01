@@ -37,6 +37,8 @@ def rejoindre_file(user, guest_id, localite=None):
     """
     ident = _identite(user, guest_id)
 
+    from amis.services import sont_amis
+
     # Annuler les anciennes files en attente de cette personne
     FileAttente.objects.filter(statut='en_attente', **ident).update(statut='annule')
 
@@ -62,6 +64,8 @@ def rejoindre_file(user, guest_id, localite=None):
             continue
         if ident['session_guest_id'] and c.session_guest_id == ident['session_guest_id']:
             continue
+        if sont_amis(ident['utilisateur'], c.utilisateur):
+            continue   # ils se parlent déjà dans « Mes discussions »
         if _est_bloque(
             ident['utilisateur'], ident['session_guest_id'],
             c.utilisateur, c.session_guest_id,

@@ -12,6 +12,7 @@ urlpatterns = [
     path('compte/', include('accounts.urls')),
     path('chat/', include('chat.urls')),
     path('salons/', include('salons.urls')),
+    path('amis/', include('amis.urls')),
     path('mystere/', include('mystere.urls')),
     path('matching/', include('matching.urls')),
     path('jeux/', include('games.urls')),

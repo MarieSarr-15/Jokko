@@ -6,6 +6,7 @@ from django.utils import timezone
 from .models import Discussion, Message
 
 AUDIO_TAILLE_MAX = 2 * 1024 * 1024
+AUDIO_AMIS_JOURS = 30   # entre amis les audios sont gardés un mois, pour ne pas remplir le disque
 
 
 def type_audio(debut):
@@ -37,16 +38,22 @@ def diffuser(discussion_id, evenement):
     async_to_sync(get_channel_layer().group_send)(f'chat_{discussion_id}', evenement)
 
 
+def effacer_audios(messages):
+    for msg in messages.exclude(audio=''):
+        msg.audio.delete(save=False)
+        msg.est_supprime = True
+        msg.save(update_fields=['audio', 'est_supprime'])
+
+
 def terminer(discussion, contenu='La discussion est terminée.'):
     """Ferme la discussion, efface les audios et prévient l'autre personne."""
+    from amis.models import Amitie
     ferme = Discussion.objects.filter(pk=discussion.pk, statut='active').update(
         statut='terminee', terminee_le=timezone.now())
     if not ferme:
         return
-    for msg in discussion.messages.exclude(audio=''):
-        msg.audio.delete(save=False)
-        msg.est_supprime = True
-        msg.save(update_fields=['audio', 'est_supprime'])
+    Amitie.objects.filter(discussion=discussion, statut='acceptee').update(statut='finie')
+    effacer_audios(discussion.messages.all())
     discussion.parties.filter(statut='invitation').update(statut='refusee')
     discussion.parties.filter(statut='en_cours').update(statut='terminee')
     Message.objects.create(discussion=discussion, type='systeme', contenu=contenu)

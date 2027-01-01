@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Mes discussions{% endblock %}
+{% block content %}
+<div class="container jk-section mes-discussions">
+  <h2>💬 Mes discussions</h2>
+
+  {% for d in demandes %}
+  <div class="jk-panel demande-ami mb-3">
+    <p class="mb-3"><strong>{{ d.pseudo }}</strong> veut t’ajouter en ami</p>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{% url 'amis:agir' d.id 'accepter' %}">{% csrf_token %}<button class="btn btn-jk btn-sm">Accepter</button></form>
+      <form method="post" action="{% url 'amis:agir' d.id 'refuser' %}">{% csrf_token %}<button class="btn btn-jk-ghost btn-sm">Refuser</button></form>
+      <button type="button" class="btn btn-jk-ghost btn-sm" data-signaler="{% url 'moderation:signaler' d.id %}">🚩 Signaler</button>
+    </div>
+  </div>
+  {% endfor %}
+
+  {% if amis %}
+  <div class="jk-panel ami-liste">
+    {% for a in amis %}
+    <a class="ami{% if a.non_lus %} nouveau{% endif %}" href="{% url 'chat:salle' a.id %}">
+      <span class="ami-rond" aria-hidden="true">{{ a.pseudo|slice:":1" }}</span>
+      <span class="ami-texte"><strong>{{ a.pseudo }}</strong><small>{{ a.apercu|truncatechars:60 }}</small></span>
+      <span class="ami-droite"><small>{% now "Ymd" as ce_jour %}{% if a.quand|date:"Ymd" == ce_jour %}{{ a.quand|date:"H:i" }}{% else %}{{ a.quand|date:"d/m/Y" }}{% endif %}</small>{% if a.non_lus %}<b>{{ a.non_lus }}<span class="visually-hidden"> non lus</span></b>{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="jk-panel text-center">
+    <p>Tu n’as pas encore d’ami. Quand tu t’entends bien avec un inconnu, clique sur <strong>« Ajouter en ami »</strong> : la discussion sera gardée ici.</p>
+    <a class="btn btn-jk" href="{% url 'matching:chercher' %}">Chercher un inconnu</a>
+  </div>
+  {% endif %}
+  {% if not est_premium %}<p class="text-muted text-center mt-3">{{ amis|length }} ami{% if amis|length > 1 %}s{% endif %} sur {{ amis_gratuits }}. <a class="jk-lien" href="{% url 'subscriptions:premium' %}">Avec Premium, c’est sans limite.</a></p>{% endif %}
+
+  {% if derniers %}
+  <h3 class="mt-4">Tes derniers inconnus</h3>
+  <p class="text-muted">Tu as perdu quelqu’un ? Tu peux encore l’ajouter pendant 24 heures.</p>
+  <div class="jk-panel ami-liste">
+    {% for d in derniers %}
+    <div class="ami">
+      <span class="ami-rond gris" aria-hidden="true">?</span>
+      <span class="ami-texte"><strong>Inconnu · {{ d.quand|date:"H:i" }}</strong><small>{{ d.apercu|truncatechars:60 }}</small></span>
+      <span class="ami-boutons">
+        {% if d.active %}<a class="btn btn-jk btn-sm" href="{% url 'chat:salle' d.id %}">Reprendre</a>
+        {% elif d.etat == 'envoyee' %}<small>Demande envoyée</small>
+        {% else %}<form method="post" action="{% url 'amis:agir' d.id 'demander' %}" data-une-fois>{% csrf_token %}<button class="btn btn-jk btn-sm">Ajouter</button></form>{% endif %}
+        <button type="button" class="btn-send btn-rond" data-signaler="{% url 'moderation:signaler' d.id %}" aria-label="Signaler cette personne" title="Signaler"><span aria-hidden="true">🚩</span></button>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% include 'moderation/_signaler.html' %}
+{% endblock %}
+{% block extra_js %}
+<script>
+  // Un nouveau message ou une nouvelle demande : la liste se met à jour seule
+  document.addEventListener('amis', (e) => {
+    if (e.detail.version !== "{{ version|escapejs }}" && !document.querySelector('.modal.show')) location.reload();
+  });
+</script>
+{% endblock %}

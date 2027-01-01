@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'moderation',
     'salons',
     'mystere',
+    'amis',
 ]
 
 MIDDLEWARE = [
@@ -158,6 +159,7 @@ PREMIUM_OFFRES = {
 PARTIES_GRATUITES_JOUR = 5   # sans Premium, tous les jeux ensemble
 MYSTERES_JOUR = 2            # sans Premium : messages mystère
 SALON_MESSAGES_JOUR = 10     # sans Premium : messages écrits dans tous les salons
+AMIS_GRATUITS = 3            # sans Premium : nombre d'amis (messages entre amis sans limite)
 
 # Paiement à la main : lien Wave Business, validé sur /paiements/tableau-de-bord/
 # PAIEMENT_MANUEL=False dans .env pour repasser au paiement automatique (SasPay)

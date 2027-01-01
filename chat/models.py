@@ -22,6 +22,7 @@ class Discussion(models.Model):
         ('global', 'Matching global'),
         ('localite', 'Par localité'),
         ('mystere', 'Message mystère'),
+        ('ami', 'Entre amis'),
     ]
 
     participant1_user = models.ForeignKey(
@@ -40,6 +41,9 @@ class Discussion(models.Model):
         'matching.Localite', on_delete=models.SET_NULL,
         null=True, blank=True, related_name='discussions',
     )
+    # Entre amis : dernier message lu par chacun
+    vu_p1 = models.PositiveBigIntegerField(default=0)
+    vu_p2 = models.PositiveBigIntegerField(default=0)
     cree_le = models.DateTimeField(auto_now_add=True)
     terminee_le = models.DateTimeField(null=True, blank=True)
 

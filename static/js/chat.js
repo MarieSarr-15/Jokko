@@ -63,7 +63,7 @@
 
   // --- Cadeaux ---
   function texteCadeau(c, moi) {
-    return moi ? `🎁 Tu as envoyé ${c.nom} ${c.emoji}` : `🎁 Tu as reçu un cadeau de Inconnu : ${c.nom} ${c.emoji}`;
+    return moi ? `🎁 Tu as envoyé ${c.nom} ${c.emoji}` : `🎁 Tu as reçu un cadeau de ${cfg.nom} : ${c.nom} ${c.emoji}`;
   }
   // Une grande image au centre et une pluie de petites, puis tout disparaît
   function animer(c) {
@@ -161,7 +161,7 @@
       sessionStorage.removeItem('jeuAccepte');
       if (accepte && cfg.monUserId) { envoyer({ action: 'repondre_jeu', partie_id: vue.id, accepter: true }); return; }
       $('jeuInviteTitre').textContent = nom;
-      $('jeuInviteTexte').textContent = `Inconnu(e) te propose « ${vue.jeu.nom} ». Entre dans le jeu ?`;
+      $('jeuInviteTexte').textContent = `${cfg.nom} te propose « ${vue.jeu.nom} ». Entre dans le jeu ?`;
       invitation.show();
       return;
     }
@@ -172,8 +172,8 @@
     } else if (vue.abandon) {
       if (vue.jai_quitte) passager('Tu as quitté le jeu.');
       else {
-        avis('<strong class="jeu-parti">🚪 L’inconnu a quitté le jeu.</strong>', '<button type="button" class="btn btn-jk btn-sm" data-autre-jeu>Choisir un autre jeu</button>');
-        bulle('system', 'L’inconnu a quitté le jeu.');
+        avis(`<strong class="jeu-parti">🚪 ${esc(cfg.nom)} a quitté le jeu.</strong>`, '<button type="button" class="btn btn-jk btn-sm" data-autre-jeu>Choisir un autre jeu</button>');
+        bulle('system', `${cfg.nom} a quitté le jeu.`);
       }
     }
     else {
@@ -259,7 +259,7 @@
     discussionFinie = true;
     clearTimeout(absence);
     fil.arreter();
-    bulle('system', 'Inconnu a quitté la discussion.');
+    bulle('system', cfg.ami ? 'Cette discussion est terminée.' : 'Inconnu a quitté la discussion.');
     statusDot.classList.add('offline');
     statusText.textContent = 'Parti(e)';
     typingEl.textContent = '';
@@ -279,10 +279,62 @@
   }
   $('formSuivant').addEventListener('submit', () => { jePars = true; fil.arreter(); });
 
+  // --- Amis ---
+  let autreLa = false;
+  function montrerStatut(ok) {
+    const la = ok && (!cfg.ami || autreLa);
+    statusDot.classList.toggle('offline', !la);
+    statusText.textContent = !ok ? 'Reconnexion…' : !cfg.ami ? 'Connecté' : la ? 'En ligne' : 'Hors ligne';
+  }
+  // Un message est lu seulement si la page est vraiment devant les yeux
+  function direSiJeRegarde() { if (cfg.ami) envoyer({ action: 'regarde', oui: !document.hidden }); }
+  document.addEventListener('visibilitychange', direSiJeRegarde);
+
+  const barre = $('amiBarre');
+  let demandeEnCours = false; // recharger avant la réponse ferait perdre le pseudo tout neuf
+  function montrerAmi(vue, avisAmi = '') {
+    if (!barre) return;
+    const b = (action, texte, classe = 'btn-jk') => `<button type="button" class="btn ${classe} btn-sm" data-ami="${action}">${texte}</button>`;
+    barre.innerHTML = {
+      rien: b('demander', '➕ Ajouter en ami'),
+      envoyee: '<span>Demande d’ami envoyée. On attend sa réponse.</span>',
+      recue: `<span><strong>${esc(vue.pseudo || '')}</strong> veut t’ajouter en ami</span>${b('accepter', 'Accepter')}${b('refuser', 'Refuser', 'btn-jk-ghost')}`,
+      amis: '<span>🎉 Vous êtes amis !</span>',
+    }[vue.etat] + avisAmi;
+  }
+  if (barre) {
+    montrerAmi(barre.dataset);
+    barre.addEventListener('click', async (e) => {
+      const bouton = e.target.closest('[data-ami]');
+      if (!bouton) return;
+      barre.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      demandeEnCours = true;
+      try {
+        const r = await fetch(`/amis/${cfg.discussionId}/${bouton.dataset.ami}/`, {
+          method: 'POST', headers: { 'X-CSRFToken': window.JokkooCompte.csrf() || cfg.csrf, 'X-Requested-With': 'fetch' },
+        });
+        const data = await r.json();
+        if (data.adresse) { location.href = data.adresse; return; }
+        if (r.ok) {
+          montrerAmi(data);
+          if (!cfg.monUserId && !discussionFinie && bouton.dataset.ami !== 'refuser') { location.reload(); return; }
+          demandeEnCours = false;
+          return;
+        }
+        montrerAmi({ etat: 'rien' }, `<span class="ami-avis" role="alert">${esc(data.erreur)} ${data.premium ? boutonPremium : ''}</span>`);
+      } catch {
+        barre.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+        bulle('system', 'Ça n’a pas marché. Vérifie ta connexion et réessaie.');
+      }
+      demandeEnCours = false;
+    });
+  }
+
   // --- Réception ---
   // Tout est rattrapé : on envoie ce qui a été écrit pendant la coupure
   function toutEstPret() {
     pret = true;
+    direSiJeRegarde();
     enRoute.forEach(({ contenu }, cle) => envoyer({ action: 'message', contenu, cle }));
     const [discussion, id] = (sessionStorage.getItem('jeuVoulu') || '').split(':');
     sessionStorage.removeItem('jeuVoulu');
@@ -292,7 +344,7 @@
   function recevoir(data) {
     const moi = cEstMoi(data.auteur_user_id ?? data.user_id, data.auteur_guest || data.guest_id);
     if (data.type === 'pret') toutEstPret();
-    else if (data.type === 'recharger') location.reload(); // un pseudo vient d'être donné à ce téléphone
+    else if (data.type === 'recharger') { if (!demandeEnCours) setTimeout(() => location.reload(), 800); } // un pseudo vient d'être donné à ce téléphone
     else if (data.type === 'message') {
       const mien = moi && enRoute.get(data.cle);
       if (mien) { mien.div.classList.remove('en-route'); enRoute.delete(data.cle); }
@@ -310,21 +362,23 @@
         animer(data.cadeau);
       } else bulle(moi ? 'me' : 'them', data.contenu);
     } else if (data.type === 'typing' && !moi) {
-      typingEl.textContent = 'Inconnu(e) écrit…';
+      typingEl.textContent = `${cfg.nom} écrit…`;
       clearTimeout(typingTimer);
       typingTimer = setTimeout(() => { typingEl.textContent = ''; }, 1500);
     } else if (data.type === 'presence' && !moi && !discussionFinie) {
       // L'inconnu reste « Connecté » tant qu'il n'a pas quitté. En pleine partie seulement,
       // on prévient après une minute, pour ne pas bloquer l'autre joueur.
       clearTimeout(absence);
+      if (cfg.ami) { autreLa = data.event === 'online'; montrerStatut(true); }
       if (data.event !== 'online') {
         absence = setTimeout(() => {
-          if (enCours && !discussionFinie) bulle('system', 'Inconnu met du temps à jouer. Tu peux l’attendre ou quitter le jeu.');
+          if (enCours && !discussionFinie) bulle('system', `${cfg.nom} met du temps à jouer. Tu peux l’attendre ou quitter le jeu.`);
         }, 60000);
       }
     } else if (data.type === 'systeme' && data.event === 'quitte') {
       if (!jePars) alerterDepart();
     } else if (data.type === 'jeu') recevoirJeu(data.vue);
+    else if (data.type === 'ami') { if (data.etat === 'amis' && !cfg.ami) location.reload(); else montrerAmi(data); }
     else if (data.type === 'cadeau_refus') avis(`🔒 ${esc(data.message)}`, boutonPremium);
     else if (data.type === 'jeu_refus') {
       if (enCours) bulle('system', data.message);
@@ -339,8 +393,7 @@
     recevoir,
     statut: (ok) => {
       if (discussionFinie) return;
-      statusDot.classList.toggle('offline', !ok);
-      statusText.textContent = ok ? 'Connecté' : 'Reconnexion…';
+      montrerStatut(ok);
     },
   });
 })();

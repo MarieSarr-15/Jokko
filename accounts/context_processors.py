@@ -17,6 +17,7 @@ def jokkoo_user(request):
         'reponse_suggestion': reponse_attend(user, getattr(request, 'guest_id', '-')),
         'parties_gratuites': settings.PARTIES_GRATUITES_JOUR,
         'mysteres_jour': settings.MYSTERES_JOUR,
+        'amis_gratuits': settings.AMIS_GRATUITS,
         'salon_messages_jour': settings.SALON_MESSAGES_JOUR,
         'offre_jour': settings.PREMIUM_OFFRES['jour'],
         'offres': settings.PREMIUM_OFFRES.values(),

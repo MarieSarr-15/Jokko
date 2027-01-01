@@ -23,10 +23,10 @@
           </svg>
         </div>
         <div>
-          <div class="chat-name">Inconnu(e) <span>Anonyme</span></div>
+          <div class="chat-name">{% if ami %}{{ nom }} <span>Ami</span>{% else %}Inconnu(e) <span>Anonyme</span>{% endif %}</div>
           <div class="chat-online">
-            <span class="chat-status-dot" id="statusDot"></span>
-            <span id="statusText">Connecté</span>
+            <span class="chat-status-dot{% if ami %} offline{% endif %}" id="statusDot"></span>
+            <span id="statusText">{% if ami %}Hors ligne{% else %}Connecté{% endif %}</span>
           </div>
         </div>
       </div>
@@ -37,7 +37,14 @@
       </div>
     </div>
 
-    <div class="chat-banner">Rencontre anonyme · Vous vous entendez ?</div>
+    {% if ami %}
+    <div class="chat-banner ami-gestion">
+      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Retirer cet ami ? La discussion sera perdue pour vous deux.')">{% csrf_token %}<button>Retirer cet ami</button></form>
+      <form method="post" action="{% url 'amis:retirer' discussion.id %}" onsubmit="return confirm('Bloquer cette personne ? La discussion sera perdue et vous ne vous retrouverez plus.')">{% csrf_token %}<input type="hidden" name="bloquer" value="1"><button>Bloquer</button></form>
+    </div>
+    {% else %}
+    <div class="chat-banner" id="amiBarre" data-etat="{{ lien_ami.etat }}" data-pseudo="{{ lien_ami.pseudo|default:'' }}" aria-live="polite"></div>
+    {% endif %}
 
     <div class="collapse" id="jeuxBox">
       <div class="p-3 jeux-strip">
@@ -69,11 +76,12 @@
     </div>
 
     <div class="chat-messages" id="messages">
+      {% if plus_anciens %}<a class="bubble system" href="?tout=1">Voir les messages plus anciens</a>{% endif %}
       {% for m in messages_list %}
         {% if m.type == 'systeme' %}
           <div class="bubble system">{{ m.contenu }}</div>
         {% elif m.type == 'cadeau' %}
-          <div class="bubble don">🎁 {% if mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}Tu as envoyé{% else %}Tu as reçu un cadeau de Inconnu :{% endif %} {{ m.cadeau.nom }} {{ m.cadeau.emoji }}</div>
+          <div class="bubble don">🎁 {% if mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}Tu as envoyé{% else %}Tu as reçu un cadeau de {{ nom }} :{% endif %} {{ m.cadeau.nom }} {{ m.cadeau.emoji }}</div>
         {% elif mon_user_id and m.auteur_user_id == mon_user_id or not mon_user_id and m.auteur_guest == mon_guest %}
           <div class="bubble me">{% if m.type == 'audio' %}<div data-audio="{{ m.id }}"></div>{% else %}{{ m.contenu }}{% endif %}</div>
         {% else %}
@@ -89,7 +97,8 @@
 
     <div class="audio-zone d-none" id="audioZone"></div>
     <div class="chat-input">
-      <form method="post" action="{% url 'chat:suivant' discussion.id %}" id="formSuivant">
+      {% if ami %}<a class="btn-suivant" href="{% url 'amis:liste' %}" aria-label="Retour à mes discussions">◀</a>{% endif %}
+      <form method="post" action="{% url 'chat:suivant' discussion.id %}" id="formSuivant"{% if ami %} hidden{% endif %}>
         {% csrf_token %}
         <button class="btn-suivant" type="submit" id="btnSuivant">▶ Suivant</button>
       </form>
@@ -114,7 +123,7 @@
         <h5 class="modal-title" id="jeuInviteTitre">Invitation à un jeu</h5>
               </div>
       <div class="modal-body">
-        <p id="jeuInviteTexte" class="mb-0">Inconnu(e) te propose un jeu. Entre dans le jeu ?</p>
+        <p id="jeuInviteTexte" class="mb-0">{{ nom }} te propose un jeu. Entre dans le jeu ?</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-jk-ghost" id="jeuRefuser">Refuser</button>
@@ -131,11 +140,13 @@
     dernierId: "{{ dernier_id|stringformat:'d' }}",
     monUserId: {{ mon_user_id|default:'null' }},
     monGuest: "{{ mon_guest }}",
+    ami: {{ ami|yesno:"true,false" }},
+    nom: "{{ nom|escapejs }}",
     csrf: "{{ csrf_token }}",
   };
 </script>
 <script src="{% static 'js/sons.js' %}?v=1"></script>
 <script src="{% static 'js/jeux.js' %}?v=13"></script>
-<script src="{% static 'js/fil.js' %}?v=1"></script>
-<script src="{% static 'js/chat.js' %}?v=12"></script>
+<script src="{% static 'js/fil.js' %}?v=2"></script>
+<script src="{% static 'js/chat.js' %}?v=13"></script>
 {% endblock %}

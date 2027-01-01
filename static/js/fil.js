@@ -56,6 +56,8 @@ window.JokkooFil = function ({ adresse, recevoir, statut }) {
   setInterval(verifier, PING);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) verifier(); });
   window.addEventListener('online', verifier);
+  // Page quittée : certains navigateurs gardent le fil ouvert, et on semblerait encore là
+  window.addEventListener('pagehide', () => { clearTimeout(prochain); clearTimeout(attente); attente = null; detacher(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) verifier(); });
   connecter();
 

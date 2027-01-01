@@ -6,6 +6,8 @@ from urllib.parse import parse_qs
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
+from . import presence
+
 
 class ChatConsumer(AsyncWebsocketConsumer):
     """Temps réel pour une discussion et ses jeux."""
@@ -24,10 +26,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close()
             return
         self.accepte = True
+        self.regarde = False
+        self.moi = self.identite()['user_id']
+        if self.ami:
+            presence.ouvrir(self.discussion_id, self.moi)
 
         await self.channel_layer.group_add(self.room_group, self.channel_name)
         await self.accept()
         await self.annoncer('online')
+        if self.ami and presence.ouverte(self.discussion_id, self.autre_id):
+            await self.envoyer('presence', event='online', guest_id='', user_id=self.autre_id)
         for message in await self.messages_manques(self.demande('depuis')):
             await self.envoyer('message', **message)
         vue = await self.vue_ouverte(self.demande('partie'))
@@ -39,7 +47,17 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if not getattr(self, 'accepte', False):
             return
         await self.channel_layer.group_discard(self.room_group, self.channel_name)
+        if self.ami:
+            self.regarder(False)
+            presence.ouvrir(self.discussion_id, self.moi, False)
+            if presence.ouverte(self.discussion_id, self.moi):   # encore ouverte dans un autre onglet
+                return
         await self.annoncer('offline')
+
+    def regarder(self, oui):
+        if self.regarde != oui:
+            self.regarde = oui
+            presence.regarder(self.discussion_id, self.moi, oui)
 
     async def receive(self, text_data=None, bytes_data=None):
         try:
@@ -52,12 +70,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         if action == 'ping':
             await self.envoyer('pong')
+        elif action == 'regarde':
+            if self.ami:
+                self.regarder(data.get('oui') is True)
+                if self.regarde:
+                    await self.tout_lu()
         elif action == 'message':
             contenu = str(data.get('contenu') or '').strip()
             if not contenu or len(contenu) > 2000:
                 return
             msg = await self.creer_message(contenu, str(data.get('cle') or '')[:40])
-            if msg:
+            if msg == 'bloque':
+                await self.envoyer('jeu_refus', message='Tu es bloqué : tu ne peux plus écrire.')
+            elif msg:
                 await self.channel_layer.group_send(
                     self.room_group, {'type': 'chat_message', 'message': msg})
         elif action == 'cadeau':
@@ -67,7 +92,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             msg, refus = await self.offrir(data.get('cadeau'))
             if refus:
                 await self.envoyer('cadeau_refus', message=refus)
-            elif msg:
+            elif msg and msg != 'bloque':
                 self.dernier_cadeau = time.monotonic()
                 await self.channel_layer.group_send(
                     self.room_group, {'type': 'chat_message', 'message': msg})
@@ -101,7 +126,14 @@ class ChatConsumer(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps({**donnees, 'type': genre}))
 
     async def chat_message(self, event):
+        if self.ami and self.regarde and event['message']['auteur_user_id'] != self.moi:
+            await self.tout_lu()
         await self.envoyer('message', **event['message'])
+
+    async def ami_event(self, event):
+        vue = await self.vue_ami()
+        if vue:
+            await self.envoyer('ami', **vue)
 
     async def presence_event(self, event):
         await self.envoyer('presence', **{k: v for k, v in event.items() if k != 'type'})
@@ -129,7 +161,31 @@ class ChatConsumer(AsyncWebsocketConsumer):
         """Statut de la discussion, None pour un étranger."""
         from .models import Discussion
         d = Discussion.objects.filter(pk=self.discussion_id).first()
-        return d.statut if d and d.est_participant(user=self.user, guest_id=self.guest_id) else None
+        if not d or not d.est_participant(user=self.user, guest_id=self.guest_id):
+            return None
+        self.ami = d.type_match == 'ami'
+        if self.ami:
+            self.autre_id = d.participant2_user_id if d.participant1_user_id == self.user.id else d.participant1_user_id
+        return d.statut
+
+    @database_sync_to_async
+    def vue_ami(self):
+        from amis.services import lien
+
+        from .models import Discussion
+        d = Discussion.objects.filter(pk=self.discussion_id).first()
+        return lien(d, self.user, self.guest_id) if d else None
+
+    @database_sync_to_async
+    def tout_lu(self):
+        from amis.services import marquer_vu
+        from games.services import role_dans
+
+        from .models import Discussion
+        d = Discussion.objects.filter(pk=self.discussion_id).first()
+        role = role_dans(d, self.user, '') if d else None
+        if role:
+            marquer_vu(d.pk, role)
 
     @database_sync_to_async
     def messages_manques(self, depuis):
@@ -157,12 +213,18 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return self._enregistrer(contenu, 'texte', cle)
 
     def _enregistrer(self, contenu, genre, cle=''):
+        from moderation.services import ecarte
+
         from .models import Discussion, Message
         from .services import message_json
         # Plus aucun message une fois la discussion quittée
         if not Discussion.objects.filter(pk=self.discussion_id, statut='active').exists():
             return None
         user = self.user if self.user and self.user.is_authenticated else None
+        if user:
+            user.refresh_from_db(fields=['is_suspended', 'suspension_until'])
+        if ecarte(user, self.guest_id):
+            return 'bloque'
         qui = {'discussion_id': self.discussion_id, 'auteur_user': user,
                'auteur_guest': '' if user else self.guest_id}
         deja = Message.objects.filter(**qui, cle=cle).first() if cle else None
